@@ -498,9 +498,22 @@ courses.push({
  [277,378,5],[268,388,-7],[259,394,2],[249,395,-5],[238,395,7]],
  shortcuts:[[7,12,-1],[20,25,1],[31,37,1]]
 });
+const PARK=courses.length;
+courses.push({
+ name:'Penguin Parkway',icon:'🐧',accent:'#92faff',song:'Polar Prism',
+ points:[[492,280],[486,219],[464,170],[420,137],[367,119],[314,114],[266,114],[212,107],[155,90],[100,95],[64,125],[58,163],[86,193],[142,198],[192,199],[213,226],[204,270],[170,296],[118,307],[105,335],[145,366],[215,376],[251,355],[258,296],[272,255],[304,249],[331,286],[354,345],[400,376],[457,360],[484,326]],
+ pickups:[[464,170],[155,90],[331,286]],pads:[],obstacles:[]
+});
+let islandS=0,openWater=[];
+function exposed(s,side){
+ const d=mod(s,L);
+ return openWater.some(([lo,hi,edge])=>side===edge&&d>=lo&&d<hi);
+}
+function islandWidth(d){return Math.sqrt(Math.max(0,56.25-d*d))}
 let cliffEnd=0;
 function valley(s){return courseID===COOKIE&&mod(s,L)>pads[0].s+5.5&&mod(s,L)<cliffEnd}
 function frozen(s){
+ if(courseID===PARK)return true;
  if(courseID!==SNOW)return false;
  const d=mod(s,L);
  return d>=pads[0].s+5.5&&d<pads[1].s+5.5;
@@ -538,6 +551,10 @@ function buildTrack(){
  obstacles=course.obstacles.map(([x,y,lane],i)=>({
   s:nearest(x,y),x:lane,id:100+i,phase:i*2.14,face:i%2===0?1:-1,reaction:0,cooldown:0
  }));
+ if(courseID===PARK){
+  islandS=controlS[5];
+  openWater=[[3,7,-1],[10,13,1],[17,20,1],[21,24,-1],[26,29,-1]].map(([i,j,k])=>[controlS[i],controlS[j],k]);
+ }
  if(courseID===COOKIE)cliffEnd=controlS[34];
  pads=course.pads.map(([x,y,lane],i)=>({s:nearest(x,y),x:lane,id:i}));
  shortcuts=(course.shortcuts||[]).map(([startID,endID,routeSide],id)=>{
@@ -648,6 +665,9 @@ songs.push({bpm:156,wave:'square',roots:[43,43,48,50,40,48,50,43],
  melody:[79,83,86,0,91,86,83,81,79,0,83,86,88,86,83,0,84,88,91,93,91,88,84,0,86,90,93,90,86,81,78,81,83,0,86,88,91,88,86,83,84,88,91,0,93,91,88,84,81,86,90,93,95,93,90,86,91,86,83,79,0,83,86,0]});
 songs.push({bpm:144,wave:'triangle',roots:[40,41,40,35,45,41,35,40],
  melody:[76,0,77,80,83,80,77,76,77,81,84,0,81,77,76,0,76,80,83,88,0,83,80,76,75,78,83,87,83,78,75,0,81,84,88,93,88,84,81,0,77,81,84,89,88,84,81,77,75,78,83,87,0,83,78,75,76,80,83,88,83,80,76,0]});
+songs.push({bpm:142,wave:'sine',roots:[38,45,47,43,40,42,43,45],
+ melody:[74,81,86,0,85,81,78,0,76,81,85,88,0,85,81,0,83,78,74,78,83,86,90,0,91,86,83,79,0,81,83,0,
+  88,83,79,76,79,83,86,0,85,81,78,81,85,90,0,88,86,83,79,74,79,83,86,91,88,85,81,76,81,85,86,0]});
 function initAudio(){
  if(audio){audio.resume().catch(()=>{});return}
  const AC=window.AudioContext||window.webkitAudioContext;
@@ -847,7 +867,7 @@ function mainMenu(){
  const box=panel('ANIMA<em>KART</em>','CHOOSE A RACE MODE');
  const grid=document.createElement('div');grid.className='modeGrid';
  grid.append(
-  button('<span class="symbol">🏁</span><strong>SINGLE RACE</strong><small>Choose any of the nine courses.</small>',()=>{
+  button('<span class="symbol">🏁</span><strong>SINGLE RACE</strong><small>Choose any of the ten courses.</small>',()=>{
    mode='single';characterMenu();
   },'modeCard'),
   button('<span class="symbol">🏆</span><strong>GRAND PRIX</strong><small>Choose a cup and race for the championship.</small>',()=>{
@@ -954,7 +974,8 @@ function trackTip(){
   '♫ Frostbell Run  •  Slippery ice between the yellow boost panels!',
   '♫ Chocolate Chip Chase  •  Watch for falling cookies and the cliff after the boost!',
   '♫ Hilltop Sprint  •  Use an apple or watermelon at the three shortcut gates!',
-  '♫ Rattling Dunes  •  Dodge skeletons and take the gaps with an apple or watermelon.'
+  '♫ Rattling Dunes  •  Dodge skeletons and take the gaps with an apple or watermelon.',
+  '♫ Polar Prism  •  Steer early on ice. Pass either side of the island and avoid open water.'
  ][courseID];
 }
 function startChampionship(){
@@ -1646,7 +1667,14 @@ function updateCPU(b,dt){
  b.v+=clamp(desired-b.v,-29*dt,cfg.accel*(.97+.03*b.skill)*dt);
  slowTerrain(b,dt);b.v=clamp(b.v,0,speedLimit(b));
  clearObstacle(b,dt);
- const aim=b.escape?b.escape.lane:b.target;
+ let aim=b.escape?b.escape.lane:b.target;
+ if(courseID===PARK){
+  const d=islandS-mod(b.s,L);
+  if(d<85&&d> -12){
+   if(!b.iceSide)b.iceSide=Math.abs(b.x)>3?Math.sign(b.x):(b.id%2?1:-1);
+   aim=b.iceSide*11.4;
+  }else b.iceSide=0;
+ }
  const targetSlide=clamp((aim-b.x)*2.6,-cfg.steering,cfg.steering);
  b.slide+=(targetSlide-b.slide)*(1-Math.exp(-dt*(frozen(b.s)?1.9:5.5)));b.steer=clamp(b.slide/17,-1,1);
 }
@@ -1708,7 +1736,7 @@ function cookieImpact(){
 function beginFall(r){
  r.jump=0;
  r.fall=1.25;r.v=r.slide=r.kick=r.steer=r.boost=0;
- if(r===player){notify('OVER THE EDGE!','#ffbd63',1);beep(195,.34,'triangle',.09);beep(97,.46,'triangle',.09,.23)}
+ if(r===player){notify(courseID===PARK?'DEEP WATER!':'OVER THE EDGE!','#ffbd63',1);beep(195,.34,'triangle',.09);beep(97,.46,'triangle',.09,.23)}
 }
 function recover(r,dt){
  r.fall=Math.max(0,r.fall-dt);
@@ -1719,6 +1747,18 @@ function recover(r,dt){
 }
 function barriers(r){
  if(r.fall)return;
+ if(courseID===PARK){
+  const d=mod(r.s,L)-islandS;
+  if(Math.abs(d)<9.25){
+   const edge=Math.sqrt(9.25**2-d*d);
+   if(Math.abs(r.x)<edge){
+    const side=Math.sign(r.x)||Math.sign(r.slide)||r.iceSide||1;
+    if(!r.wallCooldown&&d<0){r.v*=.55;r.wallCooldown=.45;if(r===player)sparks(side,10,true)}
+    r.x=side*edge;r.slide=side*Math.max(3,side*r.slide);r.kick=0;
+   }
+  }
+  if(Math.abs(r.x)>14.3&&exposed(r.s,Math.sign(r.x))){beginFall(r);return}
+ }
  if(!r.shortcut&&valley(r.s)&&r.x< -14.3){beginFall(r);return}
  if(courseID===0){r.x=clamp(r.x,-22,22);return}
  const limit=r.shortcut?3.65:FENCE-1.75;
@@ -2176,7 +2216,30 @@ function skeleton(x,y,k,o){
  for(let i=-1;i<=1;i++)line(i*.34,.83,i*.34,1.18,shadow,.08);
  c.restore();
 }
+function polarSky(){
+ const g=c.createLinearGradient(0,0,0,horizon);
+ g.addColorStop(0,'#303f9c');g.addColorStop(.62,'#62bbed');g.addColorStop(1,'#ffebfa');
+ rect(0,0,W,horizon,g);
+ for(let i=0;i<44;i++)ellipse(mod(i*317-camera.angle*155,W),mod(i*79,horizon),1.4,1.4,'#eaffff');
+ for(let layer=0;layer<2;layer++){
+  const pitch=layer?116:77;
+  for(let i=-2;i<18;i++){
+   const x=i*pitch-mod(camera.angle/TAU*pitch*36,pitch*3),y=horizon+3;
+   const n=mod(i,3),h=horizon*(layer?[.52,.91,.36]:[.74,.38,.55])[n],w=pitch*.47;
+   const tip=[x+(n-1)*w*.87,y-h],a=[x-w,y-h*.55],b=[x+w*.75,y-h*.64],m=[x+w*.08,y-h*.48];
+   poly([[x-w*.68,y],a,tip,b,[x+w,y]],layer?'#3486d3':'#88c8f4');
+   poly([tip,a,m,b],layer?'#efffff':'#c0f3ff');
+   poly([a,m,[x+.35*w,y],[x-w*.68,y]],layer?'#52daed':'#99dffa');
+   poly([tip,m,b],layer?'#96f6ff':'#adf4ff');
+   line(m[0],m[1],x+w*.35,y,'#caffff',2);
+  }
+ }
+ const ocean=c.createLinearGradient(0,horizon,0,H);
+ ocean.addColorStop(0,'#248ab9');ocean.addColorStop(1,'#062552');rect(0,horizon,W,H,ocean);
+ for(let i=1;i<95;i++)rect(mod(i*259+elapsed*12,W),horizon+mod(i*71,H-horizon),10+i%32,2,'#8feaff55');
+}
 function sky(){
+ if(courseID===PARK)return polarSky();
  if(courseID===SKELETON)return desertSunset();
  if(courseID===COOKIE)return cookieSky();
  if(courseID===SNOW)return snowSky();
@@ -2319,6 +2382,15 @@ function drawRoad(){
    strip(a,b,-14.3,14.3,alt?'#ffecae':'#7f3520');
    strip(a,b,-13,13,alt?'#efb872':'#edb36b');
    for(const side of [-1,1])strip(a,b,side*9.2,side*9.5,'#d49452');
+  }else if(courseID===PARK){
+   strip(a,b,-14.3,14.3,alt?'#7bdbf3':'#82def6');
+   for(const side of [-1,1]){
+    const open=exposed(s+1,side);
+    if(!open)strip(a,b,side*14,side*17.7,'#93edff');
+    strip(a,b,side*13.55,side*14.3,open&&alt?'#155597':'#edffff');
+    strip(a,b,side*10.6,side*10.8,'#c8ffff');
+   }
+   if(!mod(s,6))padShape(s,9*Math.sin(s*2),[[-3,-.7],[1,.4],[3,.6],[-1,-.45]],'#dfffff');
   }else if(courseID===SNOW){
    const icy=frozen(s+1);
    strip(a,b,-17.7,17.7,alt?'#eefaff':'#fff');
@@ -2398,6 +2470,15 @@ function hay(x,y,k){
  for(let i=0;i<5;i++)rect(-2.35,-2.45+i*.42,4.7,.08,'#d7a23e');
  for(const side of [-1,1])rect(side*1.25,-2.75,.18,2.7,'#916433');c.restore();
 }
+function iceWall(s,t,x,z,h){
+ const a=section(s),b=section(t);
+ const pts=[a.at(x),b.at(z),b.at(z,h),a.at(x,h)];
+ if(pts.some(p=>!p))return;
+ poly(pts.map(p=>[p.x,p.y]),mod(Math.floor(s/2),2)?'#379fda':'#49bdea');
+ const [p,q,r,u]=pts;
+ line(r.x,r.y,u.x,u.y,'#dfffff',Math.max(1,(p.k+q.k)*.18));
+ line(p.x,p.y,u.x,u.y,'#93efff',Math.max(1,p.k*.13));
+}
 function fenceSegment(s,side){
  const a=section(s),b=section(s+7),x=side*FENCE;
  for(const height of [1,2.05]){
@@ -2447,7 +2528,7 @@ function gate(s){
  }
  const width=rt.x-lt.x,h=width*.113;
  c.save();c.translate(lt.x,lt.y);c.transform(1,(rt.y-lt.y)/width,0,1,0,0);
- rect(0,-h,width,h,['#172c47','#993a2d','#087b9d','#813b29','#38235d','#23538c','#873e20','#172c47','#522443'][courseID]);
+ rect(0,-h,width,h,['#172c47','#993a2d','#087b9d','#813b29','#38235d','#23538c','#873e20','#172c47','#522443','#21538e'][courseID]);
  rect(0,-h,width,h*.13,course.accent);
  for(let side of [0,1])for(let row=0;row<3;row++)for(let col=0;col<5;col++){
   const cell=h*.27;
@@ -2730,7 +2811,9 @@ function scenery(){
  const base=Math.floor((player.s-30)/10)*10;
  for(let j=0;j<25;j++){
   const s=base+j*10,at=mod(s,L),idx=Math.round(s/10),curve=bend(s);
-  if(courseID===COOKIE){
+  if(courseID===PARK){
+   if(idx%2===0&&Math.abs(curve)>.012&&!exposed(s,Math.sign(-curve)))add(s,Math.sign(-curve)*15,(x,y,k)=>sign(x,y,k,Math.sign(curve)));
+  }else if(courseID===COOKIE){
    if(!player.shortcut&&Math.abs(curve)>.013&&idx%2===0)add(s,curve<0?14:-14,(x,y,k)=>sign(x,y,k,Math.sign(curve)));
    if(!valley(s)&&idx%3===0)add(s,-21,(x,y,k)=>flag(x,y,k,mod(idx,8)));
   }else if(courseID===SNOW){
@@ -2777,6 +2860,21 @@ function scenery(){
    if(idx%4===0)add(s,-30,tree);
    if(idx%5===0)add(s,19,(x,y,k)=>flag(x,y,k,mod(idx,8)));
    if(Math.abs(curve)>.012&&idx%2===0)add(s,curve<0?17:-17,(x,y,k)=>sign(x,y,k,Math.sign(curve)));
+  }
+ }
+ if(courseID===PARK){
+  const center=player.s+gap(player,{s:islandS});
+  for(const side of [-1,1]){
+   for(let s=Math.floor((player.s-12)/2)*2;s<player.s+185;s+=2){
+    if(exposed(s+1,side))continue;
+    const p=project(offset(road(s),side*FENCE));
+    if(p&&p.d>3)items.push({d:p.d,draw:()=>iceWall(s,s+2,side*FENCE,side*FENCE,2.4)});
+   }
+   if(center>player.s-18&&center<player.s+160)for(let i=-7.5;i<7.5;i++){
+    const x=side*islandWidth(i),z=side*islandWidth(i+1),s=center+i;
+    const p=project(offset(road(s),x));
+    if(p&&p.d>2)items.push({d:p.d,draw:()=>iceWall(s,s+1,x,z,4.6)});
+   }
   }
  }
  if(courseID===SNOW||courseID===1||(courseID===3||courseID===SKELETON||courseID===COOKIE||courseID===DOGGO)&&!player.shortcut){
@@ -2866,7 +2964,11 @@ function minimap(){
  c.beginPath();
  track.forEach((p,i)=>{const q=map(p);if(!i)c.moveTo(...q);else c.lineTo(...q)});
  c.closePath();c.lineJoin='round';c.lineWidth=14;c.strokeStyle=courseID===2?'#18b9cf':'#0a182b';c.stroke();
- c.lineWidth=9;c.strokeStyle=['#e1e9ef','#e8c48a','#ffde98','#d69461','#ceb1ff','#e4faff','#ffb75c','#e1e9ef','#ffc66c'][courseID];c.stroke();
+ c.lineWidth=9;c.strokeStyle=['#e1e9ef','#e8c48a','#ffde98','#d69461','#ceb1ff','#e4faff','#ffb75c','#e1e9ef','#ffc66c','#96efff'][courseID];c.stroke();
+ if(courseID===PARK){
+  const p=map(road(islandS));
+  ellipse(...p,3.8,3.8,'#14588c');ellipse(...p,2.5,2.5,'#4ebce7');
+ }
  for(const sc of shortcuts){
   c.save();c.beginPath();
   sc.path.forEach((p,i)=>{const q=map(p);if(!i)c.moveTo(...q);else c.lineTo(...q)});
@@ -2948,7 +3050,8 @@ function hud(){
   round(22,316,178,40,10,'#542313ed');text(player.fall?'FALLING!':'← CLIFF EDGE',111,336,17,'#ffe579');
  }
  if(frozen(player.s)){
-  round(22,316,176,39,10,'#10476eee');text('SLIPPERY ICE',110,336,17,'#abf5ff');
+  round(22,316,176,39,10,'#10476eee');const d=islandS-mod(player.s,L);
+  text(courseID===PARK&&d>0&&d<95?'←  SPLIT  →':courseID===PARK&&(exposed(player.s,1)||exposed(player.s,-1))?'DEEP WATER':'SLIPPERY ICE',110,336,17,'#abf5ff');
  }
  inventory();round(446,23,208,49,12,'#11263ebe');text(format(elapsed),550,49,29);
  minimap();
