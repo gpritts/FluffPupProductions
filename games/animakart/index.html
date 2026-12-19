@@ -121,7 +121,7 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
  .touchGroup,.touchGroup:first-child{gap:7px}
  .touchGroup:first-child{grid-template-columns:repeat(2,auto)}
  #touchItem{background:#b4f453eb;color:#142435}
- #touchPause{position:absolute;top:8px;left:2vw;min-width:44px;min-height:44px;grid-area:auto}
+ #touchPause{position:absolute;top:8px;left:max(2vw,50vw - 50dvh);min-width:44px;min-height:44px;grid-area:auto}
  button[data-drive="ArrowUp"]{background:#b4f453eb;color:#142435;min-height:clamp(62px,20dvh,95px)}
 }
 </style>
@@ -2743,6 +2743,7 @@ function orangeHUD(){
  const t=Math.min(1,o.age/airtime);
  drawOrange(o,173-107*t,471,5);
 }
+const compactRace = matchMedia('(orientation:landscape) and (max-height:600px) and (any-pointer:coarse), (orientation:landscape) and (max-height:500px) and (max-width:1000px)');
 function hud(){
  orangeHUD();
  const lap=clamp(Math.floor(player.s/L)+1,1,3);
@@ -2765,10 +2766,13 @@ function hud(){
   round(884,197,195,38,10,'#11263edb');
   text(`GP ${roundIndex+1}/4  •  ${standings[0].total} PTS`,981,217,17,'#ffe385');
  }
+ c.save();
+ if(compactRace.matches)c.translate(0,-170);
  round(888,544,190,76,15,'#11263ede');
  text(Math.round(forwardSpeed(player)*3.6),995,578,42,player.boost>0?'#ffdc55':'#fff','right');
  text('KM/H',1005,586,16,'#bdd4e6','left');
  for(let i=0;i<20;i++)rect(904+i*8,604,6,6,i<forwardSpeed(player)/46*20?(player.boost>0?'#ffae37':i>16?'#ffb13a':'#aff34c'):'#41546b');
+ c.restore();
  const threat=incoming(player);
  if(threat&&state==='racing'){
   round(334,82,432,62,13,Math.sin(clock*15)>0?'#9d2643f5':'#54234cf5');
