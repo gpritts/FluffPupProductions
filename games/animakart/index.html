@@ -124,6 +124,19 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
  #touchPause{position:absolute;top:8px;left:max(2vw,50vw - 50dvh);min-width:44px;min-height:44px;grid-area:auto}
  button[data-drive="ArrowUp"]{background:#b4f453eb;color:#142435;min-height:clamp(62px,20dvh,95px)}
 }
+/* Tablet race controls: Item over both arrows, separate center pause. */
+@media (any-pointer:coarse) and (min-height:601px){
+ main:has(#overlay.hidden){--drive-h:clamp(54px,8.5dvh,80px);--item-h:clamp(44px,6.6dvh,62px);--pad-gap:clamp(8px,1.25vw,16px);padding:0 10px max(6px,env(safe-area-inset-bottom))}
+ main:has(#overlay.hidden) header,main:has(#overlay.hidden) footer{display:none}
+ #game:has(#overlay.hidden){margin:auto;width:min(100%,calc((100dvh - var(--drive-h) - var(--item-h) - var(--pad-gap) - 24px - max(6px,env(safe-area-inset-bottom))) * 1.71875))}
+ .touchControls{position:relative;align-items:flex-end;padding:8px 1vw 12px;touch-action:none;-webkit-touch-callout:none}
+ .touchGroup,.touchGroup:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pad-gap);width:min(39%,clamp(150px,27vw,304px))}
+ .touchControls button{height:var(--drive-h);font-size:clamp(15px,2vw,22px);border-radius:14px;transform:none;-webkit-tap-highlight-color:transparent}
+ .touchControls button[data-drive="ArrowLeft"],.touchControls button[data-drive="ArrowRight"]{grid-row:2;font-size:clamp(27px,4vw,42px);line-height:1}
+ #touchItem{height:var(--item-h);background:#375174;color:white;box-shadow:0 3px #1e324f}
+ #touchPause{grid-area:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48px;height:48px;background:#263952;color:white;box-shadow:none}
+ .touchControls button[data-drive="ArrowDown"]{background:#ff987c;box-shadow:0 3px #b9523f}
+}
 </style>
 </head>
 <body>
