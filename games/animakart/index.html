@@ -30,6 +30,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .modeCard,.characterCard,.choice{background:#263b56;color:white;border:2px solid #405a77;border-radius:12px;box-shadow:none}
 .modeCard{padding:24px 10px}
 .modeGrid .modeCard:nth-child(3):last-child{grid-column:1/-1}
+@media(min-width:600px){
+ .modeGrid.cupGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .modeGrid.cupGrid .modeCard:nth-child(3):last-child{grid-column:auto}
+ .cupGrid .modeCard strong{font-size:17px}
+}
 .modeGrid .modeCard{padding:16px 8px}
 .modeGrid .modeCard .symbol{font-size:30px;margin-bottom:3px}
 .modeCard:hover,.characterCard:hover,.choice:hover{border-color:#b4f453}
@@ -188,8 +193,8 @@ const characters=[
  {name:'Monkey',color:'#98552e',trim:'#59321e',light:'#e6b581'}
 ];
 const BUTTERFLY=characters.length;
-const FOX=BUTTERFLY+1;
-const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect'};
+const FOX=BUTTERFLY+1,FIRE_WHALE=FOX+1;
+const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect',[FIRE_WHALE]:'animakart.grape.perfect'};
 // Player recovery record. Preserve these earned keys when updating this copy.
 const recoveredUnlocks=['animakart.apple.perfect'];
 const unlocked=new Set();
@@ -239,8 +244,9 @@ $('saveFile').onchange=async function(){
 };
 characters.push({name:'Butterfly',color:'#9560fa',trim:'#422180',light:'#51caff'});
 characters.push({name:'Fox',color:'#f35b25',trim:'#952d20',light:'#fff0d2'});
+characters.push({name:'Fire Whale',color:'#ef3032',trim:'#a3152c',light:'#ffd8a7'});
 function choices(){return characters.map((_,id)=>id).filter(id=>id<BUTTERFLY||unlocked.has(id))}
-function cupDriver(){return cup===appleCup?BUTTERFLY:FOX}
+function cupDriver(){return cup.driver}
 function drawCharacter(ctx,index,x,y,scale,front){
  const a=characters[index],body=a.color,trim=a.trim,light=a.light,dark='#202b3b';
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
@@ -374,6 +380,37 @@ function drawCharacter(ctx,index,x,y,scale,front){
   if(front)smile(6);
   else for(const s of [-1,1])stroke(s*12,0,s*17,12,trim,2);
   break;
+ case FIRE_WHALE:{
+  const dir=front?1:-1;
+  ctx.scale(dir,1);
+  shape([[9,-1],[24,-10],[22,-24],[34,-31],[32,-19],[40,-15],[29,-8],[21,9]],trim);
+  shape([[22,-8],[26,-15],[25,-23],[32,-28],[30,-18],[36,-15]],body);
+  oval(0,1,27,21,trim);oval(-1,-1,26,19,body);
+  oval(-8,-13,10,3,'#ff7860');
+  oval(-2,11,22,9,light);
+  for(const side of [-1,1])oval(side*24,7,9,4.5,'#c11626');
+  if(front){
+   oval(-2,9,20,4.6,'#47142b');
+   for(let i=0;i<7;i++){
+    const a=-18+5.3*i,y=5.3+Math.abs(i-3)*.5;
+    shape([[a-1.8,y],[a+1.8,y],[a,y+3.3]],'#fff6dc');
+   }
+   for(const side of [-1,1]){
+    const a=side*12-2;
+    oval(a,-3,4,5,'white');oval(a,-2,2.3,3.4,dark);oval(a+.8,-3.6,.9,1,'white');
+    stroke(a+side*4.5,-10,a-side*3,-7,'#6b1125',1.6);
+   }
+  }else{
+   shape([[0,17],[-11,8],[-13,-1],[-1,5],[12,-1],[10,9]],trim);
+   shape([[0,13],[-9,7],[-10,2],[0,7],[10,2],[8,7]],'#ff6136');
+  }
+  for(let j=-2;j<=2;j++){
+   const h=33-Math.abs(j)*4;
+   stroke(-3,-19,-3+j*4,-h+5,'#ff681e',2);
+   oval(-3+j*5,-h,1.9,2.5,'#ffb61c');
+  }
+  break;
+ }
  case FOX:
   for(const s of [-1,1]){
    shape([[s*7,-15],[s*25,-34],[s*26,1]],trim);
@@ -686,8 +723,10 @@ const ORANGE='orange',APPLE='apple',BANANA='banana',BLUE='blueberry',GRAPE='grap
 const fruitColors={mango:'#ffcf42',strawberry:'#ff7998',orange:'#ffac44',apple:'#ff6557',banana:'#ffe357',blueberry:'#86a1ff',grape:'#dc9aff',watermelon:'#73ff9a'};
 const fruitEmoji={mango:'🥭',strawberry:'🍓',orange:'🍊',apple:'🍎',banana:'🍌',blueberry:'🫐',grape:'🍇',watermelon:'🍉'};
 const points=[15,12,10,8,6,4,2,1];
-const appleCup={name:'APPLE',tracks:[0,1,2,3]};
-const bananaCup={name:'BANANA',tracks:[CAVE,SNOW,COOKIE,DOGGO]};
+const appleCup={name:'APPLE',icon:'🍎',driver:BUTTERFLY,tracks:[0,1,2,3]};
+const bananaCup={name:'BANANA',icon:'🍌',driver:FOX,tracks:[CAVE,SNOW,COOKIE,DOGGO]};
+const grapeCup={name:'GRAPE',icon:'🍇',driver:FIRE_WHALE,tracks:[SKELETON,PARK,SHORE,LAKE]};
+const cups=[appleCup,bananaCup,grapeCup];
 let cup=appleCup;
 const fullGrid=[1,2,3,4,5,6,7,0];
 let knockoutGrid=fullGrid;
@@ -957,7 +996,7 @@ function characterMenu(){
  const box=panel('CHOOSE YOUR <em>RACER</em>',mode==='knockout'?'KNOCKOUT MODE':mode==='grandprix'?'GRAND PRIX':'SINGLE RACE');
  const grid=document.createElement('div');grid.className='characterGrid';
  const ids=choices();
- if(unlocked.size)grid.style.gridTemplateColumns='repeat('+(unlocked.size===2?5:3)+',1fr)';
+ if(unlocked.size)grid.style.gridTemplateColumns='repeat('+(ids.length===10?5:ids.length===9?3:4)+',1fr)';
  ids.forEach(index=>{
   const animal=characters[index];
   const card=button('',()=>{
@@ -972,7 +1011,8 @@ function characterMenu(){
   card.setAttribute('aria-pressed',String(index===selectedCharacter));
   card.appendChild(portrait(index));
   const name=document.createElement('div');name.textContent=animal.name;
-  if(mode==='grandprix'&&(index===BUTTERFLY||index===FOX))name.textContent+=index===BUTTERFLY?' • +10% 🍎':' • +10% 🍌';
+  const home=cups.find(option=>option.driver===index);
+  if(mode==='grandprix'&&home)name.textContent+=' • +10% '+home.icon;
   card.appendChild(name);grid.appendChild(card);
  });
  box.appendChild(grid);
@@ -985,17 +1025,17 @@ function cupMenu(){
  state='cups';
  const box=panel('CHOOSE YOUR <em>GRAND PRIX</em>','DRIVER  •  '+characters[selectedCharacter].name.toUpperCase());
  const grid=document.createElement('div');grid.className='modeGrid';
- for(const option of [appleCup,bananaCup]){
-  const apple=option===appleCup;
-  const bonus=selectedCharacter===(apple?BUTTERFLY:FOX);
-  const card=button('<span class="symbol">'+(apple?'🍎':'🍌')+'</span><strong>'+option.name+' GRAND PRIX</strong><small>'+
+ grid.classList.add('cupGrid');
+ for(const option of cups){
+  const bonus=selectedCharacter===option.driver;
+  const card=button('<span class="symbol">'+option.icon+'</span><strong>'+option.name+' GRAND PRIX</strong><small>'+
    option.tracks.map(id=>courses[id].name).join('<br>')+'</small>'+(bonus?'<small class="green">+10% SPEED</small>':''),
    ()=>{cup=option;raceSetup()},'modeCard');
   grid.appendChild(card);
  }
  box.appendChild(grid);
  actions(box,button('← BACK',characterMenu,'back'));
- grid.children[cup===appleCup?0:1].focus();
+ grid.children[cups.indexOf(cup)].focus();
 }
 function raceSetup(){
  state='setup';const ko=mode==='knockout',later=ko&&roundIndex>0;
@@ -1163,7 +1203,7 @@ function finishRace(snapshot){
   unlocked.add(prize);
   const saved=persistUnlocks();
   const unlock=document.createElement('div');unlock.className='subtitle green';
-  unlock.textContent=(prize===FOX?'🦊 FOX':'🦋 BUTTERFLY')+' UNLOCKED!  +10% SPEED IN '+cup.name+' GRAND PRIX'+(saved?'':' • USE SAVE UNLOCKS');
+  unlock.textContent=({[FOX]:'🦊',[BUTTERFLY]:'🦋',[FIRE_WHALE]:'🐋'}[prize]+' '+characters[prize].name.toUpperCase())+' UNLOCKED!  +10% SPEED IN '+cup.name+' GRAND PRIX'+(saved?'':' • USE SAVE UNLOCKS');
   box.appendChild(unlock);
  }
  box.appendChild(championshipTable());
@@ -1217,8 +1257,10 @@ window.addEventListener('keydown',e=>{
  }
  if(state==='cups'){
   const cards=overlay.querySelectorAll('.modeCard');
-  if(code.startsWith('Arrow'))cards[document.activeElement===cards[0]?1:0].focus();
-  else if(code==='Enter'||code==='Space')cards[cup===appleCup?0:1].click();
+  const focused=Array.from(cards).indexOf(document.activeElement);
+  const index=focused<0?cups.indexOf(cup):focused;
+  if(code.startsWith('Arrow'))cards[mod(index+(['ArrowLeft','ArrowUp'].includes(code)?-1:1),cards.length)].focus();
+  else if(code==='Enter'||code==='Space')cards[index].click();
   return;
  }
  if(state==='characters'){
