@@ -15,9 +15,9 @@ nav { display: flex; gap: 1.2rem; flex-wrap: wrap; }
 nav a { color: var(--muted); }
 .hero { border-radius: 2rem; padding: clamp(1.5rem,7vw,5rem); background: radial-gradient(ellipse at top right,#493581,transparent 70%),#201b39; }
 h1 { font-size: clamp(2.1rem,9vw,7rem); line-height: .95; letter-spacing: -.065em; margin: 0; }
-h1 span, article a { color: var(--accent); }
+h1 span { color: var(--accent); }
 p { color: var(--muted); line-height: 1.55; }
-.button, button { display: inline-block; background: var(--accent); color: #171b0e; padding: .75rem 1rem; border-radius: .5rem; font: inherit; font-weight: 750; text-decoration: none; border: 0; cursor: pointer; }
+.button, button, article a { display: inline-block; min-height: 44px; background: var(--accent); color: #171b0e; padding: .75rem 1rem; border-radius: .5rem; font: inherit; font-weight: 750; text-decoration: none; border: 0; cursor: pointer; }
 section { margin-block: 2.5rem; }
 h2 { font-size: 2rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: 1rem; }
