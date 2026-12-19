@@ -8,7 +8,8 @@ const projects = [
   },
   {
     category: "games",
-    title: "Gabeasts",
-    description: "Coming soon."
+    title: "GaBeasts",
+    description: "Choose a companion and explore two worlds.",
+    path: "https://gpritts.github.io/GaBeasts/"
   }
 ];
