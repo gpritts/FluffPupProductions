@@ -75,7 +75,7 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
 #tip{font-size:10px}.total{font-size:12px}
 }
 .touchControls{display:none}
-@media(any-pointer:coarse){
+@media(any-pointer:coarse), (orientation:landscape) and (max-height:500px) and (max-width:1000px){
  #overlay:not(.hidden) .panel{overscroll-behavior:contain}
  #game:has(#overlay.hidden)+.touchControls{display:flex}
  .touchControls{justify-content:space-between;gap:6px;padding:8px 2px}
@@ -90,8 +90,39 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
  .controls{display:none}
  body{align-items:flex-start}
 }
-@media(any-pointer:coarse) and (orientation:landscape) and (max-height:600px){
- #game{width:min(100%,calc((100dvh - 158px)*1.71875));margin-inline:auto}
+.studio {
+ display:inline-flex;align-items:center;min-height:44px;padding:0 12px;
+ border-radius:8px;background:#b4f453;color:#142435;font:bold 14px Arial;text-decoration:none
+}
+@media (orientation:landscape) and (max-height:600px) and (any-pointer:coarse),
+       (orientation:landscape) and (max-height:500px) and (max-width:1000px){
+ body{min-height:100dvh;align-items:flex-start}
+ main{position:relative;width:100%;padding:0}
+ header,.controls,main:has(#overlay.hidden) footer{display:none}
+ #game{width:min(100%,171.875dvh);margin:auto;border:0;border-radius:0}
+ #game:has(#overlay:not(.hidden)){width:100%;height:calc(100dvh - 50px)}
+ #screen{height:auto}
+ #overlay .panel{padding:8px;max-height:98%;border-radius:12px}
+ .menuTitle{font-size:22px;margin-bottom:4px}
+ .subtitle{margin-bottom:5px;font-size:10px}
+ .modeGrid,.characterGrid,.courseGrid{gap:5px}
+ .modeCard,.modeGrid .modeCard:first-child{padding:7px}
+ .modeCard .symbol,.modeGrid .modeCard:first-child .symbol{font-size:23px;margin-bottom:2px}
+ .modeCard strong{font-size:15px}
+ .modeCard small{margin-top:3px}
+ .characterCard{padding:3px;font-size:11px}
+ .characterCard canvas{max-width:52px}
+ .menuActions{margin-top:6px}
+ footer{justify-content:center;padding:3px 0}
+ .actions{gap:4px;justify-content:center}
+ .actions button{padding:4px 6px;min-height:42px;font-size:11px}
+ .touchControls{position:absolute;inset:0;align-items:flex-end;padding:0 2vw 4dvh;pointer-events:none}
+ .touchControls button{pointer-events:auto;min-height:clamp(46px,14dvh,72px);min-width:clamp(50px,8vw,86px);font-size:16px;box-shadow:0 2px 5px #0007;background:#142435dc;color:white;border:2px solid #ffffff80}
+ .touchGroup,.touchGroup:first-child{gap:7px}
+ .touchGroup:first-child{grid-template-columns:repeat(2,auto)}
+ #touchItem{background:#b4f453eb;color:#142435}
+ #touchPause{position:absolute;top:8px;left:2vw;min-width:44px;min-height:44px;grid-area:auto}
+ button[data-drive="ArrowUp"]{background:#b4f453eb;color:#142435;min-height:clamp(62px,20dvh,95px)}
 }
 </style>
 </head>
@@ -127,6 +158,7 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
 <span><kbd>R</kbd> Restart</span>
 </div>
 <div class="actions">
+<a class="studio" href="https://gpritts.github.io/FluffPupProductions/" aria-label="FluffPup Productions homepage">← FluffPup</a>
 <button id="backup">Save unlocks</button>
 <button id="restore">Load unlocks</button>
 <input id="saveFile" type="file" accept=".json,application/json" hidden>
