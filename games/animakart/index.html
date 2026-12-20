@@ -720,7 +720,8 @@ const levels=[
 const MANGO='mango',STRAWBERRY='strawberry',jumpTime=1.4;
 let strawberryAt=Infinity;
 const ORANGE='orange',APPLE='apple',BANANA='banana',BLUE='blueberry',GRAPE='grape',MELON='watermelon';
-const fruitColors={mango:'#ffcf42',strawberry:'#ff7998',orange:'#ffac44',apple:'#ff6557',banana:'#ffe357',blueberry:'#86a1ff',grape:'#dc9aff',watermelon:'#73ff9a'};
+const BLACKBERRY='blackberry';
+const fruitColors={blackberry:'#c4abff',mango:'#ffcf42',strawberry:'#ff7998',orange:'#ffac44',apple:'#ff6557',banana:'#ffe357',blueberry:'#86a1ff',grape:'#dc9aff',watermelon:'#73ff9a'};
 const fruitEmoji={mango:'🥭',strawberry:'🍓',orange:'🍊',apple:'🍎',banana:'🍌',blueberry:'🫐',grape:'🍇',watermelon:'🍉'};
 const points=[15,12,10,8,6,4,2,1];
 const appleCup={name:'APPLE',icon:'🍎',driver:BUTTERFLY,tracks:[0,1,2,3]};
@@ -1307,6 +1308,7 @@ function collect(r,box){
   strawberryAt=Infinity;r.item=STRAWBERRY;
  }
  else if(place===1)r.item=[APPLE,BANANA,ORANGE,MANGO][Math.floor(roll/25)];
+ else if(place>=3&&place<=6&&Math.random()<.15)r.item=BLACKBERRY;
  else if(Math.random()<.16)r.item=MANGO;
  else if(place===2)r.item=[APPLE,BANANA,BLUE,ORANGE][Math.floor(roll/25)];
  else if(place===3)r.item=[APPLE,BANANA,BLUE,GRAPE,ORANGE][Math.floor(roll/20)];
@@ -1403,8 +1405,28 @@ function berryImpact(r){
   else if(player.melon)notify('STRAWBERRY BLOCKED!','#73ff9a',1);
   [660,440,220].forEach((n,i)=>beep(n,.19,'triangle',.09,i*.1));
 }
+function stealItem(r){
+ const targets=racers.filter(other=>other!==r&&!other.finished&&other.item);
+ if(!targets.length){
+  if(r===player)notify('NO ITEMS TO STEAL',fruitColors[BLACKBERRY],.8);
+  else r.itemWait=.5;
+  return;
+ }
+ const victim=targets[Math.floor(Math.random()*targets.length)];
+ r.item=victim.item;
+ victim.item=null;victim.itemAge=victim.itemWait=victim.pickupFlash=0;
+ r.itemAge=0;r.pickupFlash=.55;r.itemWait=levels[level].delay*(.7+Math.random()*.65);
+ if(r===player){
+  notify('STOLE '+r.item.toUpperCase()+'!',fruitColors[r.item],1);
+  beep(490,.14,'triangle',.1);beep(980,.22,'triangle',.1,.08);
+ }else if(victim===player){
+  notify(r.item.toUpperCase()+' STOLEN!',fruitColors[BLACKBERRY],1.1);
+  beep(370,.14,'triangle',.1);beep(185,.22,'triangle',.1,.08);
+ }
+}
 function useItem(r){
  if(state!=='racing'||r.flight||r.fall||!r.item||r.stun>0||r.finished)return;
+ if(r.item===BLACKBERRY)return stealItem(r);
  if(r.item===MANGO){
   r.jump=jumpTime;
   if(r===player){
@@ -1608,7 +1630,7 @@ function cpuItems(b){
  }
  if(b.item===MANGO&&threat&&threat.remaining<.85){useItem(b);return}
  if(b.itemWait>0)return;
- if(b.item===STRAWBERRY){useItem(b)}
+ if(b.item===BLACKBERRY||b.item===STRAWBERRY){useItem(b)}
  else if(b.item===MANGO){
   const ahead=o=>{const d=routeGap(b,o);return sameRoute(b,o)&&d>0&&d<clamp(b.v*.8,9,37)&&Math.abs(o.x-b.x)<5};
   if(obstacles.some(ahead)||racers.some(r=>!r.finished&&ahead(r))||peels.some(ahead)||b.itemAge>5)useItem(b);
@@ -2899,7 +2921,15 @@ function drawCow(x,y,k,o){
 }
 function fruit(type,x,y,size){
  c.save();c.translate(x,y);c.scale(size/60,size/60);
- if(type===MANGO){
+ if(type===BLACKBERRY){
+  ellipse(0,3,23,24,'#c6afff');
+  for(const [row,count] of [3,4,3,2].entries())for(let i=0;i<count;i++){
+   const a=(i-(count-1)/2)*11,b=row*11-13;
+   ellipse(a,b,7.7,8,'#a68bdf');ellipse(a,b,7,7.5,'#170e34');
+   ellipse(a-.5,b-1.3,5.7,5.5,'#473277');ellipse(a-2,b-3,2.4,1.9,'#cabbff');
+  }
+  poly([[-19,-22],[-6,-22],[-10,-29],[0,-23],[11,-29],[8,-22],[19,-22],[6,-16],[0,-12],[-6,-17]],'#88dc54');
+ }else if(type===MANGO){
   c.rotate(.45);
   ellipse(0,2,21,26,'#c76512');ellipse(-1,0,20,25,'#ffbc24');
   ellipse(3,-9,15,15,'#ff8241');ellipse(-9,7,8,13,'#ffe773');
@@ -3314,8 +3344,8 @@ function inventory(){
  c.lineWidth=block?4:2;c.beginPath();c.roundRect(x+1,y+1,w-2,h-2,13);c.stroke();
  if(item){
   fruit(item,x+39,y+39,54+player.pickupFlash*12);
-  text(item.toUpperCase(),x+116,y+29,item===STRAWBERRY?11:item===MELON?11.5:item===BLUE?13:16,fruitColors[item]);
-  const actions={mango:'JUMP',strawberry:'STRIKE',orange:'LOB BACK',apple:'BOOST',banana:'DROP',blueberry:'FIRE',grape:'THROW',watermelon:'PROTECT'};
+  text(item.toUpperCase(),x+116,y+29,(item===BLACKBERRY||item===STRAWBERRY)?11:item===MELON?11.5:item===BLUE?13:16,fruitColors[item]);
+  const actions={blackberry:'STEAL',mango:'JUMP',strawberry:'STRIKE',orange:'LOB BACK',apple:'BOOST',banana:'DROP',blueberry:'FIRE',grape:'THROW',watermelon:'PROTECT'};
   text(block?'BLOCK':actions[item],x+115,y+50,13);
  }else{
   text('?',x+40,y+39,43,'#6c8bac');text('NO ITEM',x+114,y+38,16,'#a8b9d0');
