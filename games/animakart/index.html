@@ -1126,7 +1126,7 @@ function startRound(){
  courseID=mode==='grandprix'?cup.tracks[roundIndex]:selectedCourse;
  buildTrack();resetRace();
  const words=course.name.toUpperCase().split(' ');
- $('heading').innerHTML=`${words[0]} <span style="color:${course.accent}">${words[1]}</span>`;
+ $('heading').innerHTML=`${words[0]} <span style="color:${course.accent}">${words.slice(1).join(' ')}</span>`;
  $('version').textContent=mode==='knockout'?'KNOCKOUT  •  '+knockoutTitle():mode==='grandprix'?`${cup.name} GRAND PRIX  •  RACE ${roundIndex+1} / 4`:'SINGLE RACE  •  V1.7';
  // Random race progress, with time for the last-place racer to use it.
  strawberryAt=racers.length===8?L*(.03+Math.random()*2.55):Infinity;
