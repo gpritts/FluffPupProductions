@@ -1296,13 +1296,13 @@ function raceSetup(){
   ko?characters[selectedCharacter].name.toUpperCase()+'  •  '+racers.length+' RACERS  •  '+(roundIndex===3?'WIN THE TROPHY':'TOP '+(racers.length-2)+' ADVANCE'):'DRIVER  •  '+characters[selectedCharacter].name.toUpperCase());
  if(mode==='battle'){
   const grid=document.createElement('div');grid.className='modeGrid';
-  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>'].entries()){
+  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>','<strong>❄ BLIZZARD MOUNTAIN</strong><small>Drift around the ice walls. Avoid the freezing pool!</small>'].entries()){
    const card=button(label,()=>{
-    cookieArena=!!index;
+    cookieArena=index===1;blizzard=index===2;
     $('tip').textContent=battleTip();
     grid.querySelectorAll('button').forEach((el,i)=>el.classList.toggle('selected',i===index));
    },'modeCard');
-   card.classList.toggle('selected',cookieArena===!!index);grid.appendChild(card);
+   card.classList.toggle('selected',index===(blizzard?2:cookieArena?1:0));grid.appendChild(card);
   }
   box.appendChild(grid);
  }else if(mode!=='grandprix'){
@@ -4162,8 +4162,130 @@ const onSand=p=>radius(p)>=lagoon.inner&&radius(p)<=lagoon.outer;
 const exposedKart=r=>!r.finished&&!r.fall&&!r.flight;
 let crates=[],bombs=[],splashes=[],watch;
 // Square cookie terraces. Wall segments drive rendering, navigation and impacts.
+// Blizzard Mountain. Each edge normal points toward playable ice.
+let blizzard=false;
+const poolRadius=21,bmWalls=[],bmTiles=[],bmNodes=[],bmBoxes=[];
+function icePoint(center,a,d){
+ const p=polar(a,d);return {x:center.x+p.x,y:center.y+p.y};
+}
+function iceTriangle(center,size,outer){
+ const corners=[0,1,2].map(i=>icePoint(center,i*TAU/3,size));
+ for(let i=0;i<3;i++){
+  const a=corners[i],b=corners[(i+1)%3],len=dist(a,b);
+  const u=(b.x-a.x)/len,v=(b.y-a.y)/len,nx=outer?-v:v,ny=outer?u:-u;
+  const at=(t,h=0)=>({x:a.x+u*t+nx*h,y:a.y+v*t+ny*h});
+  bmWalls.push({a,b,u,v,len,nx,ny,outer});
+  const count=Math.ceil(len/10);
+  for(let j=0;j<count;j++)bmTiles.push({a:at(len*j/count),b:at(len*(j+1)/count),mid:at(len*(j+.5)/count),j,outer});
+  if(!outer){
+   bmNodes.push(icePoint(center,i*TAU/3,size+19));
+   for(let j=-2;j<=2;j++)bmBoxes.push({...at(len/2+j*5.5,14),phase:j});
+  }
+ }
+ return corners;
+}
+const iceOutline=iceTriangle({x:0,y:0},240,true);
+const iceCorners=[0,1,2].map(i=>iceTriangle(polar(i*TAU/3,137),42,false));
+for(let i=0;i<6;i++){
+ const a=i*TAU/6;
+ bmNodes.push(polar(a,42),polar(a+TAU/12,85));
+ for(let j=-2;j<=2;j++)bmBoxes.push({...icePoint(polar(a,45),a+Math.PI/2,j*5.5),phase:j});
+}
+function bmSpawn(){
+ const first=Math.random()*TAU;
+ racers.forEach((r,i)=>{
+  const a=first+TAU*i/8+.12*Math.random();
+  Object.assign(r,polar(a,65+Math.random()*12),{a:a+Math.PI/2,vx:0,vy:0});
+ });
+ crates=bmBoxes.map(b=>({...b,cooldown:0}));
+}
+function bmClamp(r,pad=2.4){
+ for(const w of bmWalls){
+  const x=r.x-w.a.x,y=r.y-w.a.y,t=x*w.u+y*w.v;
+  if(t< -pad||t>w.len+pad)continue;
+  const h=x*w.nx+y*w.ny;
+  if(h>=pad||h< -pad)continue;
+  r.x+=(pad-h)*w.nx;r.y+=(pad-h)*w.ny;
+  const vn=r.vx*w.nx+r.vy*w.ny;
+  if(vn<0){r.vx-=vn*w.nx;r.vy-=vn*w.ny}
+  if(pad===1)return w;
+ }
+}
+function bmClear(a,b,pad=0){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ if(pad){
+  const t=clamp(-(a.x*dx+a.y*dy)/(dx*dx+dy*dy||1),0,1);
+  if(Math.hypot(a.x+t*dx,a.y+t*dy)<poolRadius+pad)return false;
+ }
+ for(const w of bmWalls){
+  if(w.outer)continue;
+  const x=a.x-w.a.x,y=a.y-w.a.y,k=dx*w.nx+dy*w.ny;
+  if(Math.abs(k)<.0001)continue;
+  const t=-(x*w.nx+y*w.ny)/k;
+  if(t<0||t>1)continue;
+  const u=(x+t*dx)*w.u+(y+t*dy)*w.v;
+  if(u>=-pad&&u<=w.len+pad)return false;
+ }
+ return true;
+}
+const bmCosts=bmNodes.map(a=>bmNodes.map(b=>bmClear(a,b,8)?dist(a,b):Infinity));
+for(const k of bmCosts.keys())for(const row of bmCosts)for(const j of row.keys())
+ row[j]=Math.min(row[j],row[k]+bmCosts[k][j]);
+function bmFloor(){
+ const g=c.createLinearGradient(0,horizon,0,H);
+ g.addColorStop(0,'#b8edff');g.addColorStop(.5,'#75bfea');g.addColorStop(1,'#519bda');rect(0,horizon,W,H,g);
+ for(let i=-10;i<=10;i++)for(let j=-10;j<=10;j++){
+  const u=Math.floor(watch.x/9)+i,v=Math.floor(watch.y/9)+j;
+  const seed=Math.sin(u*59+v*173);
+  const p={x:u*9+seed*4,y:v*9+Math.cos(v*57+u)*4};
+  const q=project(p),b=project(icePoint(p,seed*5,4));
+  if(!q||!b||q.y>H+60||q.x<-100||q.x>W+100)continue;
+  line(q.x,q.y,b.x,b.y,'#e7ffff66',1+q.k*.03);
+  ellipse(q.x,q.y,q.k*.48,q.k*.065,'#ffffff6e');
+ }
+ const o={x:0,y:0};
+ for(const [d,c] of [[23,'#efffff'],[21,'#266da2'],[19.8,'#113467'],[17,'#081e4a']])lagoonDisc(o,d,c);
+ for(let i=0;i<50;i++){
+  const p=project(polar(i*2.4,3+i%17));
+  if(p)ellipse(p.x,p.y,p.k*(.6+.3*Math.sin(i+clock*4)),p.k*.055,'#74edff99');
+ }
+}
+function bmDecorate(sprites){
+ for(const tile of bmTiles){
+  const q=project(tile.mid);
+  if(!q||q.d<8||q.x<-6*q.k||q.x>W+6*q.k)continue;
+  const a=project(tile.a),b=project(tile.b);
+  if(!a||!b)continue;
+  sprites.push({q,paint(){
+   const h=tile.outer?4:6.5;
+   const at=(p,z)=>[p.x,p.y-p.k*z],l=at(a,0),r=at(b,0),u=at(a,h),v=at(b,h);
+   poly([l,r,v,u],tile.j%2?'#3879be':'#4195d4');
+   poly([l,v,u],tile.j%2?'#56cbef':'#72e4ff');
+   poly([at(a,h-1),at(b,h-1),v,u],'#ecffff');
+   line(...u,...l,'#ccffff',1);
+   if(!tile.outer)poly([u,[q.x,q.y-q.k*(h+1+tile.j%3)],v],'#d5f8ff');
+  }});
+ }
+}
+function blizzardSnow(){
+ c.save();
+ const wind=clock*160+78*Math.sin(clock*1.7);
+ for(let i=0;i<810;i++){
+  const z=.2+mod(i*.618,1),t=i+clock*(1.3+z);
+  const x=mod(i*237.13+z*(wind+52*Math.cos(t))-camera.angle*W*2/TAU,W+12)-6;
+  const y=mod(i*91.76+clock*(58+119*z)+36*Math.sin(t),H+12)-6;
+  c.globalAlpha=.34+.46*z;
+  ellipse(x,y,z*2.45,z*2.1,'#fff');
+ }
+ c.restore();
+}
+function bmRadar(radar){
+ poly(iceOutline.map(radar),'#acefff');
+ for(const tri of iceCorners)poly(tri.map(radar),'#32659c');
+ ellipse(...radar({x:0,y:0}),8,8,'#122c5b');
+}
 let cookieArena=false;
-const battleName=()=>cookieArena?'COOKIE VALLEY':'LIME LAGOON';
+const battleName=()=>blizzard?'BLIZZARD MOUNTAIN':cookieArena?'COOKIE VALLEY':'LIME LAGOON';
 const battleTip=()=> 'Apple ram • Mango jump • Watermelon hit • Grape • Orange blast'+(cookieArena?'':' • Falling in water');
 const cvWalls=[],cvNodes=[],cvPanels=[];
 for(let n=1;n<=4;n++){
@@ -4186,6 +4308,7 @@ for(let n=1;n<=4;n++){
  }
 }
 function cvClear(a,b,pad=0){
+ if(blizzard)return bmClear(a,b,pad);
  for(const w of cvWalls){
   const x=a[w.axis]-w.at,y=b[w.axis]-w.at;
   if(x*y>0||x===y)continue;
@@ -4198,14 +4321,15 @@ const cvCosts=cvNodes.map(a=>cvNodes.map(b=>cvClear(a,b,6)?dist(a,b):Infinity));
 for(const k of cvCosts.keys())for(const row of cvCosts)for(const j of row.keys())
  row[j]=Math.min(row[j],row[k]+cvCosts[k][j]);
 function cvRoute(r,t){
+ const nodes=blizzard?bmNodes:cvNodes,costs=blizzard?bmCosts:cvCosts;
  if(cvClear(r,t,4))return t;
- const ends=cvNodes.map((p,j)=>cvClear(p,t,4)?dist(p,t):Infinity);
+ const ends=nodes.map((p,j)=>cvClear(p,t,4)?dist(p,t):Infinity);
  let best=Infinity,goal=t;
- cvNodes.forEach((p,i)=>{
+ nodes.forEach((p,i)=>{
   const d=dist(r,p);
   if(d<3||!cvClear(r,p,4))return;
   for(let j=0;j<ends.length;j++){
-   const cost=d+cvCosts[i][j]+ends[j];
+   const cost=d+costs[i][j]+ends[j];
    if(cost<best){best=cost;goal=p}
   }
  });
@@ -4276,16 +4400,16 @@ function cvRadar(x,y,radar){
  }
 }
 function startBattle(){
- initAudio();courseID=cookieArena?COOKIE:2;buildTrack();resetRace();
+ initAudio();courseID=blizzard?PARK:cookieArena?COOKIE:2;buildTrack();resetRace();
  const first=Math.random()*TAU;
  racers.forEach((r,i)=>{
   const a=first+i*TAU/8+Math.random()*.38;
   Object.assign(r,polar(a,73+Math.random()*22),{a:a+Math.PI/2,lives:4,lock:0,ai:0,plan:0});
  });
  crates=[];bombs=[];splashes=[];watch=player;
- if(cookieArena)cvSpawn();else for(let i=0;i<4;i++)for(let j=-2;j<=2;j++)
+ if(blizzard)bmSpawn();else if(cookieArena)cvSpawn();else for(let i=0;i<4;i++)for(let j=-2;j<=2;j++)
   crates.push({...polar((i+.5)*TAU/4,81+j*6),phase:j,cooldown:0});
- $('heading').innerHTML=cookieArena?'COOKIE <span style="color:#ffbd63">VALLEY</span>':'LIME <span style="color:#b4f453">LAGOON</span>';
+ $('heading').innerHTML=blizzard?'BLIZZARD <span style="color:#8efaff">MOUNTAIN</span>':cookieArena?'COOKIE <span style="color:#ffbd63">VALLEY</span>':'LIME <span style="color:#b4f453">LAGOON</span>';
  $('version').textContent='BATTLE ROYALE • 4 LIVES';
  state='countdown';overlay.classList.add('hidden');setDriving(true);canvas.focus();beep(440,.2);
 }
@@ -4305,7 +4429,7 @@ function battleUse(r){
  const item=r.item;r.item=null;
  const pos=d=>{
   const point=()=>({x:r.x+d*Math.cos(r.a),y:r.y+d*Math.sin(r.a)});
-  if(cookieArena)while(d<0&&!cvClear(r,point()))d+=.5;
+  if(cookieArena||blizzard)while(d<0&&!cvClear(r,point()))d+=.5;
   return point();
  };
  if(item===BLACKBERRY)stealItem(r);
@@ -4322,16 +4446,22 @@ function battleWeapons(dt){
   o.time-=dt;
   if(o.time>0)continue;
   splash(o.end,'#ff9f19',13);
-  for(const r of racers)if(r!==o.owner&&dist(r,o.end)<13&&(!cookieArena||cvClear(r,o.end)))damage(r,ORANGE);
+  for(const r of racers)if(r!==o.owner&&dist(r,o.end)<13&&(!(cookieArena||blizzard)||cvClear(r,o.end)))damage(r,ORANGE);
   if(dist(watch,o.end)<40)beep(85,.26);
  }
  bombs=bombs.filter(o=>o.time>0);
  for(const g of grapes){
   g.time-=dt;
-  const target=racers.filter(r=>r!==g.owner&&r.lives&&exposedKart(r)&&dist(g,r)<50&&(!cookieArena||cvClear(g,r))&&Math.abs(delta(g.a,bearing(g,r)))<1.3).sort((a,b)=>dist(a,g)-dist(b,g))[0];
+  const target=racers.filter(r=>r!==g.owner&&r.lives&&exposedKart(r)&&dist(g,r)<50&&(!(cookieArena||blizzard)||cvClear(g,r))&&Math.abs(delta(g.a,bearing(g,r)))<1.3).sort((a,b)=>dist(a,g)-dist(b,g))[0];
   if(target)g.a+=clamp(delta(g.a,bearing(g,target)),-dt*3,dt*3);
   const step=polar(g.a,59*dt);g.x+=step.x;g.y+=step.y;
-  if(cookieArena){
+  if(blizzard){
+   const w=bmClamp(g,1);
+   if(w){
+    g.a=2*Math.atan2(w.v,w.u)-g.a;
+    if(++g.bounces>=3)g.time=0;
+   }
+  }else if(cookieArena){
    for(const w of cvWalls){
     if(Math.abs(g[w.axis]-w.at)>1||g[w.cross]<w.lo-1||g[w.cross]>w.hi+1)continue;
     g.x-=step.x;g.y-=step.y;g.a=w.axis==='x'?Math.PI-g.a:-g.a;
@@ -4343,12 +4473,12 @@ function battleWeapons(dt){
    if(++g.bounces>=3)g.time=0;
   }
   for(const p of peels)if(p.time>0&&dist(p,g)<2.5){p.time=g.time=0;break}
-  for(const r of racers)if(g.time>0&&r!==g.owner&&r.lives&&exposedKart(r)&&!r.jump&&dist(g,r)<3&&(!cookieArena||cvClear(g,r))){damage(r,GRAPE);g.time=0;break}
+  for(const r of racers)if(g.time>0&&r!==g.owner&&r.lives&&exposedKart(r)&&!r.jump&&dist(g,r)<3&&(!(cookieArena||blizzard)||cvClear(g,r))){damage(r,GRAPE);g.time=0;break}
  }
  grapes=grapes.filter(g=>g.time>0);
  for(const p of peels){
   p.time-=dt;
-  for(const r of racers)if(p.time>0&&r!==p.owner&&r.lives&&exposedKart(r)&&!r.jump&&!r.melon&&!r.immune&&dist(r,p)<2.6&&(!cookieArena||cvClear(r,p))){
+  for(const r of racers)if(p.time>0&&r!==p.owner&&r.lives&&exposedKart(r)&&!r.jump&&!r.melon&&!r.immune&&dist(r,p)<2.6&&(!(cookieArena||blizzard)||cvClear(r,p))){
    r.stun=1;r.v=r.boost=p.time=0;r.immune=2;break;
   }
  }
@@ -4367,10 +4497,10 @@ function battleAI(r,dt){
  const d=dist(r,t),angle=delta(r.a,bearing(r,t));
  if(r.item&&r.plan<=0){
   const fire=r.item===GRAPE?Math.abs(angle)<.65&&d<65:r.item===MANGO?d<23&&Math.abs(angle)<.32:r.item===APPLE?d<35&&Math.abs(angle)<.4:r.item===ORANGE||r.item===BANANA?Math.abs(angle)>2&&d<26:true;
-  if(cookieArena?(fire&&cvClear(r,t,2)||r.itemAge>15):fire||r.itemAge>6){battleUse(r);r.plan=.6}
+  if((cookieArena||blizzard)?(fire&&cvClear(r,t,2)||r.itemAge>15):fire||r.itemAge>6){battleUse(r);r.plan=.6}
  }
  let goal=r.lives&&!r.item&&!r.melon&&!r.boost&&!r.jump&&r.box&&!r.box.cooldown?r.box:t;
- if(cookieArena){
+ if(cookieArena||blizzard){
   if(r.cvGoal!==goal||r.navAt<=elapsed||dist(r,r.way)<4&&r.way!==goal){
    r.cvGoal=goal;r.navAt=elapsed+.28;r.way=cvRoute(r,goal);
   }
@@ -4397,7 +4527,7 @@ function driveBattle(r,dt){
  if(r.fall){
   r.fall=Math.max(0,r.fall-dt);
   if(!r.fall){
-   const a=Math.atan2(r.y,r.x);Object.assign(r,polar(a,radius(r)<60?60:102));
+   const a=Math.atan2(r.y,r.x);Object.assign(r,polar(a,blizzard?36:radius(r)<60?60:102));
    r.a=a+(radius(r)>80?Math.PI:0);r.immune=2;r.lock=2;
   }
   return;
@@ -4418,15 +4548,23 @@ function driveBattle(r,dt){
  if(!r.lives)speed*=1.16;
  r.v+=clamp(speed-r.v,-dt*(speed<0?52:32),dt*24);
  r.a+=r.steer*dt*(r.boost?1.85:2.65);
- r.x+=Math.cos(r.a)*r.v*dt;r.y+=Math.sin(r.a)*r.v*dt;
- if(cookieArena)cvClamp(r);else if(!onSand(r)){
+ if(blizzard){
+  const grip=1-Math.exp(-dt*(r.boost?6:3.6));
+  r.vx=lerp(r.vx,Math.cos(r.a)*r.v,grip);
+  r.vy=lerp(r.vy,Math.sin(r.a)*r.v,grip);
+  r.x+=r.vx*dt;r.y+=r.vy*dt;bmClamp(r);
+ }else{
+  r.x+=Math.cos(r.a)*r.v*dt;r.y+=Math.sin(r.a)*r.v*dt;
+ }
+ if(cookieArena)cvClamp(r);else if(blizzard?radius(r)<poolRadius:!onSand(r)){
+  if(blizzard)r.vx=r.vy=0;
   if(r.lives)r.lives--;
   r.item=null;r.jump=r.boost=r.melon=r.v=0;r.fall=1.25;
   splash(r,'#b9ffff',7);
   if(r===player){notify(r.lives?'SPLASH!  −1 ♥':'LIME!  RAM A RACER','#fff',2);beep(100,.3)}
   return;
  }
- if(!cookieArena&&!r.lock&&!r.jump&&dist(r,lagoon.cannon)<5.5){
+ if(!blizzard&&!cookieArena&&!r.lock&&!r.jump&&dist(r,lagoon.cannon)<5.5){
   r.flight={t:0,from:{x:r.x,y:r.y}};r.a=r.v=0;if(r===watch)beep(180,.4);return;
  }
  if(!r.item&&r.lives&&!r.jump)for(const b of crates)if(!b.cooldown&&dist(r,b)<3.3){
@@ -4463,7 +4601,7 @@ function updateBattle(dt){
  for(const r of racers)driveBattle(r,dt);
  battleWeapons(dt);
  racers.forEach((r,i)=>{for(let j=0;j<i;j++)battleContact(r,racers[j])});
- if(cookieArena)for(const r of racers)cvClamp(r);
+ if(blizzard)for(const r of racers)bmClamp(r);else if(cookieArena)for(const r of racers)cvClamp(r);
  const alive=racers.filter(r=>r.lives);
  if(watch.finished)watch=alive[0]||racers.find(r=>!r.finished)||player;
  if(alive.length>1)return;
@@ -4513,7 +4651,7 @@ function drawBattle(){
  const p=watch,a=p.a,dx=Math.cos(a),dy=Math.sin(a),h=altitude(p);
  camera={x:p.x-13*dx,y:p.y-13*dy,dx,dy,angle:a,height:7+h};
  sky();
- if(cookieArena)cvFloor();else{
+ if(blizzard)bmFloor();else if(cookieArena)cvFloor();else{
  const sea=c.createLinearGradient(0,horizon,0,H);
  sea.addColorStop(0,'#138fc7');sea.addColorStop(1,'#1ce5d2');rect(0,horizon,W,H,sea);
  const origin={x:0,y:0},wave=Math.sin(clock*2)*.6;
@@ -4530,7 +4668,7 @@ function drawBattle(){
   const q=project(o,z);
   if(q&&q.d>4&&q.x>-400&&q.x<W+400)sprites.push({q,paint});
  }
- if(cookieArena)cvDecorate(sprites);else{
+ if(blizzard)bmDecorate(sprites);else if(cookieArena)cvDecorate(sprites);else{
  for(let i=0;i<24;i++)add(polar(i*TAU/24,135+i%3*4),palm);
  add(lagoon.cannon,(x,y,k)=>{lagoonCannon(x,y,k);text('CANNON',x,y-7*k,clamp(k,12,22),'#ffec72','center',3)});
  }
@@ -4555,6 +4693,7 @@ function drawBattle(){
  sprites.sort((a,b)=>b.q.d-a.q.d);
  for(const {q,paint} of sprites)paint(q.x,q.y,q.k);
  if(p.flight||p.boost)speedLines();
+ if(blizzard)blizzardSnow();
  battleHUD(p);
 }
 function battleHUD(p){
@@ -4563,13 +4702,13 @@ function battleHUD(p){
  text(racers.filter(r=>r.lives).length+' LEFT',115,96,25);
  if(player.lives)inventory();
  const x=W-111,y=112;
- ellipse(x,y,97,97,'#10243ee8');if(!cookieArena){ellipse(x,y,88,88,'#1584aa');ellipse(x,y,80,80,'#ffe193');ellipse(x,y,28,28,'#1584aa')}
- const scale=cookieArena?.31:2/3;
+ ellipse(x,y,97,97,'#10243ee8');if(!blizzard&&!cookieArena){ellipse(x,y,88,88,'#1584aa');ellipse(x,y,80,80,'#ffe193');ellipse(x,y,28,28,'#1584aa')}
+ const scale=blizzard?.37:cookieArena?.31:2/3;
  const radar=o=>[x+(o.y*dx0-o.x*dy0)*scale,y-(o.x*dx0+o.y*dy0)*scale];
  const dx0=Math.cos(p.a),dy0=Math.sin(p.a);
- if(cookieArena)cvRadar(x,y,radar);
+ if(blizzard)bmRadar(radar);else if(cookieArena)cvRadar(x,y,radar);
  for(const b of crates)if(!b.cooldown)ellipse(...radar(b),cookieArena?1:2,cookieArena?1:2,'#176aff');
- if(!cookieArena)text('★',...radar(lagoon.cannon),19,'#ff7825','center',2);
+ if(!blizzard&&!cookieArena)text('★',...radar(lagoon.cannon),19,'#ff7825','center',2);
  for(const r of racers)if(!r.finished&&r!==p){ellipse(...radar(r),5,5,'#172744');ellipse(...radar(r),3.6,3.6,r.lives?colorOf(r):'#adff00')}
  text('▲',...radar(p),19,'#fff','center',3);
  if(state==='countdown')text(Math.ceil(timer),550,290,114,'#dbff62','center',9);
