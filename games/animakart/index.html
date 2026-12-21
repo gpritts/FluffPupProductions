@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
 <title>Animakart V1.7</title>
 <style>
 *{box-sizing:border-box}
+html,body,.panel,button,a{touch-action:pan-x pan-y}
+#screen{touch-action:none}
 body{margin:0;background:#101b30;color:#fff;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
 main{width:min(1200px,100%);padding:12px}
 header,footer,.actions,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -156,6 +158,13 @@ td{padding:3px;font-size:11px}th{padding:3px;font-size:9px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
+// Block native gesture zoom without suppressing single-finger menu scrolling.
+for(const name of ['gesturestart','gesturechange','gestureend']){
+ document.addEventListener(name,e=>e.preventDefault(),{passive:false});
+}
+document.addEventListener('touchmove',e=>{
+ if(e.touches.length>1&&e.cancelable)e.preventDefault();
+},{passive:false});
 const canvas=$('screen'),c=canvas.getContext('2d'),overlay=$('overlay');
 const W=1100,H=640,TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -1296,13 +1305,13 @@ function raceSetup(){
   ko?characters[selectedCharacter].name.toUpperCase()+'  •  '+racers.length+' RACERS  •  '+(roundIndex===3?'WIN THE TROPHY':'TOP '+(racers.length-2)+' ADVANCE'):'DRIVER  •  '+characters[selectedCharacter].name.toUpperCase());
  if(mode==='battle'){
   const grid=document.createElement('div');grid.className='modeGrid';
-  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>','<strong>❄ BLIZZARD MOUNTAIN</strong><small>Drift around the ice walls. Avoid the freezing pool!</small>','<strong>🌃 THE SKYRISE</strong><small>Battle above the city. Watch the glowing edges and holes!</small>'].entries()){
+  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>','<strong>❄ BLIZZARD MOUNTAIN</strong><small>Drift around the ice walls. Avoid the freezing pool!</small>','<strong>🌃 THE SKYRISE</strong><small>Battle above the city. Watch the glowing edges and holes!</small>','<strong>🐉 DRAGON JUNGLE</strong><small>Dodge the low-flying dragon among the temples.</small>'].entries()){
    const card=button(label,()=>{
-    cookieArena=index===1;blizzard=index===2;skyrise=index===3;
+    cookieArena=index===1;blizzard=index===2;skyrise=index===3;dragonArena=index===4;
     $('tip').textContent=battleTip();
     grid.querySelectorAll('button').forEach((el,i)=>el.classList.toggle('selected',i===index));
    },'modeCard');
-   card.classList.toggle('selected',index===(skyrise?3:blizzard?2:cookieArena?1:0));grid.appendChild(card);
+   card.classList.toggle('selected',index===(dragonArena?4:skyrise?3:blizzard?2:cookieArena?1:0));grid.appendChild(card);
   }
   box.appendChild(grid);
  }else if(mode!=='grandprix'){
@@ -4389,9 +4398,149 @@ function roofRadar(radar){
  pts.forEach((p,i)=>line(...p,...pts[(i+1)%4],'#ff84c8',2));
  for(const h of roof.holes){ellipse(...radar(h),6,6,'#ff829a');ellipse(...radar(h),4,4,'#090a23')}
 }
+// Dragon Jungle. The forest edge contains the arena.
+let dragonArena=false;
+const djWalls=[-1,1].map(s=>({axis:'x',cross:'y',at:s*50,lo:s*13-34,hi:s*13+34}));
+const djNodes=djWalls.flatMap(w=>[w.lo-14,w.hi+14].flatMap(y=>[-12,12].map(dx=>({x:w.at+dx,y}))));
+const djPoint=(a,f=1)=>({x:155*f*Math.cos(a),y:103*f*Math.sin(a)});
+const djRadius=p=>Math.hypot(p.x/155,p.y/103);
+function djSpawn(){
+ const start=Math.random()*TAU;
+ racers.forEach((r,i)=>{
+  const a=start+i*TAU/8+.18*Math.random();
+  Object.assign(r,djPoint(a,.81),{a:a+Math.PI});
+ });
+ for(const [x,y] of [[0,0],[-102,0],[102,0],[0,72],[0,-72]])
+  for(let i=-2;i<=2;i++)crates.push({x:x+(x?0:6*i),y:y+(x?6*i:0),phase:i,cooldown:0});
+}
+function wyrm(i){
+ const t=(elapsed-i*.043)*.39;
+ const x=116*Math.sin(t),y=58*Math.sin(2*t+.32);
+ const lift=Math.max(0,1-Math.abs(Math.abs(x)-50)/23);
+ return {x,y,h:2.1+lift*8+.6*Math.sin(t*9-i*.44)};
+}
+function dragonHits(){
+ for(let i=0;i<15;i++){
+  const p=wyrm(i);
+  if(p.h>4)continue;
+  for(const r of racers){
+   if(!r.lives||r.melon||r.jump||r.stun||r.immune||dist(r,p)>(i?3.5:4.5))continue;
+   r.stun=1;r.spin=r.v=r.boost=0;r.immune=2;
+   if(r===player){notify('DRAGON SPIN!','#ffce54',1);beep(145,.28)}
+  }
+ }
+}
+function serpentHead(x,y,k,dir){
+ c.save();c.translate(x,y);c.scale(k*dir,k);
+ for(const s of [-1,1]){
+  poly([[-1,s*.4],[-3.5,s*2.4],[-2,s*.2],[-3.8,s*.8],[-2,0]],'#e83a29');
+  line(-.6,s*.7,-2.4,s*1.6,'#ffce49',.32);
+  line(-1.8,s*1.3,-2,s*2.15,'#ffde65',.23);
+ }
+ ellipse(0,0,2,1.48,'#b62925');ellipse(.1,-.15,1.78,1.18,'#ed4531');
+ ellipse(1.65,.38,1.33,.75,'#ffcd51');ellipse(2.33,.11,.23,.16,'#502024');
+ ellipse(.66,-.48,.54,.52,'#fff8cf');ellipse(.84,-.48,.22,.36,'#181933');
+ line(-.32,-1.28,1.19,-.93,'#ffcf45',.26);
+ line(.8,.69,2.76,.6,'#972527',.14);
+ for(const s of [-1,1]){
+  c.beginPath();c.moveTo(2,.25);c.bezierCurveTo(4,s*3,4,-s*2,5,s*1.6);c.strokeStyle='#ffe073';c.lineWidth=.11;c.stroke();
+ }
+ c.restore();
+}
+function djSky(){
+ const sky=c.createLinearGradient(0,0,0,horizon);
+ sky.addColorStop(0,'#269baf');sky.addColorStop(1,'#fff0aa');rect(0,0,W,horizon,sky);
+ const rot=camera.angle/TAU;
+ for(let i=0;i<27;i++){
+  const x=mod(i*160-4320*rot,4320)-100;
+  ellipse(x,horizon,112,85+(i*43)%81,'#58ab89');
+  ellipse(x+58,horizon,89,60+(i*31)%62,'#39856b');
+ }
+ for(let i=0;i<9;i++){
+  const x=mod(i*480-4320*rot,4320)-115;
+  if(x>W+125)continue;
+  for(let j=0;j<3;j++){
+   const y=horizon-52-j*46,w=95-j*17;
+   rect(x-w*.63,y,w*1.26,52,'#9c3524');
+   for(let u=-2;u<=2;u++){
+    rect(x+u*w*.24-5,y+9,10,24,'#ffbf51');
+    rect(x+u*w*.24-1,y+9,2,24,'#803226');
+   }
+   poly([[x-w,y-19],[x-w*.66,y-14],[x,y-46],[x+w*.66,y-14],[x+w,y-19],[x+w*.83,y],[x-w*.83,y]],'#153f42');
+   line(x-w*.85,y,x+w*.85,y,'#ffbd48',4);
+   for(const s of [-1,1]){
+    line(x+s*w*.79,y,x+s*w*.79,y+21,'#ffc340',2);
+    ellipse(x+s*w*.79,y+14,6,8,'#f54229');
+   }
+  }
+  line(x,79,x,51,'#fcd455',3);ellipse(x,52,4,4,'#ffda53');
+ }
+ for(let i=0;i<84;i++)ellipse(mod(i*52-4368*rot,4368)-30,horizon,55,17+i%5*6,i%2?'#135940':'#308651');
+ for(let j=0;j<4;j++){
+  const dir=j%2?1:-1,x=mod(j*1050+dir*clock*65-4200*rot,4200)-105;
+  if(x>W+110)continue;
+  const y=46+16*j+13*Math.sin(clock+j);
+  for(let i=23;i>=0;i--)ellipse(x-dir*i*4,y+Math.sin(clock*4-i*.39)*10,5-i*.15,5-i*.15,i%3?'#ce3726':'#ffcb56');
+  serpentHead(x,y+Math.sin(clock*4)*10,4,dir);
+ }
+}
+function djFloor(){
+ rect(0,horizon,W,H,'#245e39');
+ for(const [f,col] of [[1,'#ffcf61'],[.986,'#774c28'],[.966,'#b88b53']]){
+  const pts=[];
+  for(let i=0;i<144;i++){
+   const p=djPoint(TAU*i/144,f),x=p.x-camera.x,y=p.y-camera.y;
+   const d=Math.max(1,x*camera.dx+y*camera.dy);
+   pts.push([W/2+focal*(y*camera.dx-x*camera.dy)/d,horizon+camera.height*focal/d]);
+  }
+  poly(pts,col);
+ }
+ for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++){
+  const x=(Math.floor(watch.x/9)+i)*9,y=(Math.floor(watch.y/9)+j)*9;
+  if(djRadius({x,y})>.94)continue;
+  const q=project({x,y});
+  if(q&&q.x>0&&q.x<W&&q.y<H){
+   ellipse(q.x,q.y,q.k*.63,q.k*.1,'#936431');
+   ellipse(q.x+q.k*.4,q.y-q.k*.14,q.k*.44,q.k*.12,(i+j)%2?'#efd06d':'#8ca039');
+  }
+ }
+}
+function djScenery(sprites,add){
+ for(let i=0;i<56;i++){
+  const p=djPoint(i*TAU/56,1.1);
+  add(p,(x,y,k)=>jungleTree(x,y,k*(1+i%4*.23),i));
+ }
+ for(const w of djWalls)for(let i=0;i<10;i++){
+  const pt=t=>project({x:w.at,y:w.lo+6.8*t}),a=pt(i),b=pt(i+1),q=pt(i+.5);
+  if(!a||!b||!q||q.d<8)continue;
+  sprites.push({q,paint(){
+   const band=(u,v,col)=>poly([[a.x,a.y-u*a.k],[b.x,b.y-u*b.k],[b.x,b.y-v*b.k],[a.x,a.y-v*a.k]],col);
+   band(0,4.7,i%2?'#943224':'#b83a22');band(0,.7,'#4c4540');band(4.2,5.3,'#18423c');band(4,4.25,'#ffca53');
+   line(a.x,a.y,a.x,a.y-5*a.k,'#6e281e',.35*a.k);
+   if(!i||i===9)ellipse(q.x,q.y-6*q.k,.8*q.k,1.15*q.k,'#ffba3d');
+  }});
+ }
+ const head=wyrm(0),tail=wyrm(1),dir=(head.y-tail.y)*camera.dx-(head.x-tail.x)*camera.dy>0?1:-1;
+ for(let i=22;i>=0;i--){
+  const p=wyrm(i);
+  add(p,(x,y,k)=>{
+   const r=k*(1.35-i*.047);
+   ellipse(x,y,r*1.35,r*.3,'#42231066');y-=p.h*k;
+   if(!i)return serpentHead(x,y,k,dir);
+   poly([[x-r,y],[x,y-r*1.85],[x+r,y]],'#ffbc26');
+   ellipse(x,y,r*1.12,r,'#98251d');ellipse(x,y-r*.12,r*.97,r*.82,i%4?'#e84224':'#ffab30');
+   ellipse(x,y+r*.46,r*.76,r*.34,'#ffcf50');
+  });
+ }
+}
+function djRadar(radar){
+ poly(Array.from({length:60},(_,i)=>radar(djPoint(i*TAU/60))),'#d5b671');
+ for(const w of djWalls)line(...radar({x:w.at,y:w.lo}),...radar({x:w.at,y:w.hi}),'#803529',4);
+ for(let i=18;i>=0;i-=2)ellipse(...radar(wyrm(i)),i?2:4,i?2:4,'#ff3527');
+}
 let cookieArena=false;
-const battleName=()=>skyrise?'THE SKYRISE':blizzard?'BLIZZARD MOUNTAIN':cookieArena?'COOKIE VALLEY':'LIME LAGOON';
-const battleTip=()=> 'Apple ram • Mango jump • Watermelon hit • Grape • Orange blast'+(skyrise?' • Falling from the roof':cookieArena?'':' • Falling in water');
+const battleName=()=>dragonArena?'DRAGON JUNGLE':skyrise?'THE SKYRISE':blizzard?'BLIZZARD MOUNTAIN':cookieArena?'COOKIE VALLEY':'LIME LAGOON';
+const battleTip=()=> 'Apple ram • Mango jump • Watermelon hit • Grape • Orange blast'+(dragonArena?' • Dragon hits spin you out':skyrise?' • Falling from the roof':cookieArena?'':' • Falling in water');
 const cvWalls=[],cvNodes=[],cvPanels=[];
 for(let n=1;n<=4;n++){
  const d=n*52,m=d-26;
@@ -4412,9 +4561,9 @@ for(let n=1;n<=4;n++){
   }
  }
 }
-function cvClear(a,b,pad=0){
+function cvClear(a,b,pad=0,jungle=dragonArena){
  if(blizzard)return bmClear(a,b,pad);
- for(const w of cvWalls){
+ for(const w of jungle?djWalls:cvWalls){
   const x=a[w.axis]-w.at,y=b[w.axis]-w.at;
   if(x*y>0||x===y)continue;
   const u=lerp(a[w.cross],b[w.cross],x/(x-y));
@@ -4422,11 +4571,14 @@ function cvClear(a,b,pad=0){
  }
  return true;
 }
+const djCosts=djNodes.map(a=>djNodes.map(b=>cvClear(a,b,5,true)?dist(a,b):Infinity));
+for(const k of djCosts.keys())for(const row of djCosts)for(const j of row.keys())
+ row[j]=Math.min(row[j],row[k]+djCosts[k][j]);
 const cvCosts=cvNodes.map(a=>cvNodes.map(b=>cvClear(a,b,6)?dist(a,b):Infinity));
 for(const k of cvCosts.keys())for(const row of cvCosts)for(const j of row.keys())
  row[j]=Math.min(row[j],row[k]+cvCosts[k][j]);
 function cvRoute(r,t){
- const nodes=blizzard?bmNodes:cvNodes,costs=blizzard?bmCosts:cvCosts;
+ const nodes=dragonArena?djNodes:blizzard?bmNodes:cvNodes,costs=dragonArena?djCosts:blizzard?bmCosts:cvCosts;
  if(cvClear(r,t,4))return t;
  const ends=nodes.map((p,j)=>cvClear(p,t,4)?dist(p,t):Infinity);
  let best=Infinity,goal=t;
@@ -4441,7 +4593,11 @@ function cvRoute(r,t){
  return goal;
 }
 function cvClamp(r){
- for(const w of cvWalls){
+ if(dragonArena){
+  const k=djRadius(r);
+  if(k>1){r.x/=k;r.y/=k}
+ }
+ for(const w of dragonArena?djWalls:cvWalls){
   const gap=r[w.axis]-w.at;
   if(Math.abs(gap)>=2.6||r[w.cross]<w.lo-2||r[w.cross]>w.hi+2)continue;
   r[w.axis]=w.at+(gap<0?-2.6:2.6);
@@ -4505,16 +4661,16 @@ function cvRadar(x,y,radar){
  }
 }
 function startBattle(){
- initAudio();courseID=skyrise?0:blizzard?PARK:cookieArena?COOKIE:2;buildTrack();resetRace();
+ initAudio();courseID=dragonArena?JUNGLE:skyrise?0:blizzard?PARK:cookieArena?COOKIE:2;buildTrack();resetRace();
  const first=Math.random()*TAU;
  racers.forEach((r,i)=>{
   const a=first+i*TAU/8+Math.random()*.38;
   Object.assign(r,polar(a,73+Math.random()*22),{a:a+Math.PI/2,lives:4,lock:0,ai:0,plan:0});
  });
  crates=[];bombs=[];splashes=[];watch=player;
- if(skyrise)roofSpawn();else if(blizzard)bmSpawn();else if(cookieArena)cvSpawn();else for(let i=0;i<4;i++)for(let j=-2;j<=2;j++)
+ if(dragonArena)djSpawn();else if(skyrise)roofSpawn();else if(blizzard)bmSpawn();else if(cookieArena)cvSpawn();else for(let i=0;i<4;i++)for(let j=-2;j<=2;j++)
   crates.push({...polar((i+.5)*TAU/4,81+j*6),phase:j,cooldown:0});
- $('heading').innerHTML=skyrise?'THE <span style="color:#ff91d5">SKYRISE</span>':blizzard?'BLIZZARD <span style="color:#8efaff">MOUNTAIN</span>':cookieArena?'COOKIE <span style="color:#ffbd63">VALLEY</span>':'LIME <span style="color:#b4f453">LAGOON</span>';
+ $('heading').innerHTML=dragonArena?'DRAGON <span style="color:#ffc84b">JUNGLE</span>':skyrise?'THE <span style="color:#ff91d5">SKYRISE</span>':blizzard?'BLIZZARD <span style="color:#8efaff">MOUNTAIN</span>':cookieArena?'COOKIE <span style="color:#ffbd63">VALLEY</span>':'LIME <span style="color:#b4f453">LAGOON</span>';
  $('version').textContent='BATTLE ROYALE • 4 LIVES';
  state='countdown';overlay.classList.add('hidden');setDriving(true);canvas.focus();beep(440,.2);
 }
@@ -4534,7 +4690,7 @@ function battleUse(r){
  const item=r.item;r.item=null;
  const pos=d=>{
   const point=()=>({x:r.x+d*Math.cos(r.a),y:r.y+d*Math.sin(r.a)});
-  if(cookieArena||blizzard)while(d<0&&!cvClear(r,point()))d+=.5;
+  if(dragonArena||cookieArena||blizzard)while(d<0&&!cvClear(r,point()))d+=.5;
   return point();
  };
  if(item===BLACKBERRY)stealItem(r);
@@ -4551,13 +4707,13 @@ function battleWeapons(dt){
   o.time-=dt;
   if(o.time>0||skyrise&&!onRoof(o.end))continue;
   splash(o.end,'#ff9f19',13);
-  for(const r of racers)if(r!==o.owner&&dist(r,o.end)<13&&(!(cookieArena||blizzard)||cvClear(r,o.end)))damage(r,ORANGE);
+  for(const r of racers)if(r!==o.owner&&dist(r,o.end)<13&&(!(dragonArena||cookieArena||blizzard)||cvClear(r,o.end)))damage(r,ORANGE);
   if(dist(watch,o.end)<40)beep(85,.26);
  }
  bombs=bombs.filter(o=>o.time>0);
  for(const g of grapes){
   g.time-=dt;
-  const target=racers.filter(r=>r!==g.owner&&r.lives&&exposedKart(r)&&dist(g,r)<50&&(!(cookieArena||blizzard)||cvClear(g,r))&&Math.abs(delta(g.a,bearing(g,r)))<1.3).sort((a,b)=>dist(a,g)-dist(b,g))[0];
+  const target=racers.filter(r=>r!==g.owner&&r.lives&&exposedKart(r)&&dist(g,r)<50&&(!(dragonArena||cookieArena||blizzard)||cvClear(g,r))&&Math.abs(delta(g.a,bearing(g,r)))<1.3).sort((a,b)=>dist(a,g)-dist(b,g))[0];
   if(target)g.a+=clamp(delta(g.a,bearing(g,target)),-dt*3,dt*3);
   const step=polar(g.a,59*dt);g.x+=step.x;g.y+=step.y;
   if(blizzard){
@@ -4566,8 +4722,13 @@ function battleWeapons(dt){
     g.a=2*Math.atan2(w.v,w.u)-g.a;
     if(++g.bounces>=3)g.time=0;
    }
-  }else if(cookieArena){
-   for(const w of cvWalls){
+  }else if(cookieArena||dragonArena){
+   if(dragonArena&&djRadius(g)>1){
+    const normal=Math.atan2(g.y/(103*103),g.x/(155*155));
+    g.x-=step.x;g.y-=step.y;g.a=2*normal+Math.PI-g.a;
+    if(++g.bounces>=3)g.time=0;
+   }
+   for(const w of dragonArena?djWalls:cvWalls){
     if(Math.abs(g[w.axis]-w.at)>1||g[w.cross]<w.lo-1||g[w.cross]>w.hi+1)continue;
     g.x-=step.x;g.y-=step.y;g.a=w.axis==='x'?Math.PI-g.a:-g.a;
     if(++g.bounces>=3)g.time=0;
@@ -4580,12 +4741,12 @@ function battleWeapons(dt){
    if(++g.bounces>=3)g.time=0;
   }
   for(const p of peels)if(p.time>0&&dist(p,g)<2.5){p.time=g.time=0;break}
-  for(const r of racers)if(g.time>0&&r!==g.owner&&r.lives&&exposedKart(r)&&!r.jump&&dist(g,r)<3&&(!(cookieArena||blizzard)||cvClear(g,r))){damage(r,GRAPE);g.time=0;break}
+  for(const r of racers)if(g.time>0&&r!==g.owner&&r.lives&&exposedKart(r)&&!r.jump&&dist(g,r)<3&&(!(dragonArena||cookieArena||blizzard)||cvClear(g,r))){damage(r,GRAPE);g.time=0;break}
  }
  grapes=grapes.filter(g=>g.time>0);
  for(const p of peels){
   p.time-=dt;
-  for(const r of racers)if(p.time>0&&r!==p.owner&&r.lives&&exposedKart(r)&&!r.jump&&!r.melon&&!r.immune&&dist(r,p)<2.6&&(!(cookieArena||blizzard)||cvClear(r,p))){
+  for(const r of racers)if(p.time>0&&r!==p.owner&&r.lives&&exposedKart(r)&&!r.jump&&!r.melon&&!r.immune&&dist(r,p)<2.6&&(!(dragonArena||cookieArena||blizzard)||cvClear(r,p))){
    r.stun=1;r.v=r.boost=p.time=0;r.immune=2;break;
   }
  }
@@ -4604,10 +4765,10 @@ function battleAI(r,dt){
  const d=dist(r,t),angle=delta(r.a,bearing(r,t));
  if(r.item&&r.plan<=0){
   const fire=r.item===GRAPE?Math.abs(angle)<.65&&d<65:r.item===MANGO?d<23&&Math.abs(angle)<.32:r.item===APPLE?d<35&&Math.abs(angle)<.4:r.item===ORANGE||r.item===BANANA?Math.abs(angle)>2&&d<26:true;
-  if((cookieArena||blizzard)?(fire&&cvClear(r,t,2)||r.itemAge>15):fire||r.itemAge>6){battleUse(r);r.plan=.6}
+  if((dragonArena||cookieArena||blizzard)?(fire&&cvClear(r,t,2)||r.itemAge>15):fire||r.itemAge>6){battleUse(r);r.plan=.6}
  }
  let goal=r.lives&&!r.item&&!r.melon&&!r.boost&&!r.jump&&r.box&&!r.box.cooldown?r.box:t;
- if(skyrise||cookieArena||blizzard){
+ if(skyrise||dragonArena||cookieArena||blizzard){
   if(r.cvGoal!==goal||r.navAt<=elapsed||dist(r,r.way)<4&&r.way!==goal){
    r.cvGoal=goal;r.navAt=elapsed+.28;r.way=skyrise?roofRoute(r,goal):cvRoute(r,goal);
   }
@@ -4664,7 +4825,7 @@ function driveBattle(r,dt){
  }else{
   r.x+=Math.cos(r.a)*r.v*dt;r.y+=Math.sin(r.a)*r.v*dt;
  }
- if(cookieArena)cvClamp(r);else if(skyrise?!onRoof(r):blizzard?radius(r)<poolRadius:!onSand(r)){
+ if(cookieArena||dragonArena)cvClamp(r);else if(skyrise?!onRoof(r):blizzard?radius(r)<poolRadius:!onSand(r)){
   if(blizzard)r.vx=r.vy=0;
   if(r.lives)r.lives--;
   r.item=null;r.jump=r.boost=r.melon=r.v=0;r.fall=1.25;
@@ -4672,7 +4833,7 @@ function driveBattle(r,dt){
   if(r===player){notify(r.lives?(skyrise?'FELL!  −1 ♥':'SPLASH!  −1 ♥'):'LIME!  RAM A RACER','#fff',2);beep(100,.3)}
   return;
  }
- if(!skyrise&&!blizzard&&!cookieArena&&!r.lock&&!r.jump&&dist(r,lagoon.cannon)<5.5){
+ if(!dragonArena&&!skyrise&&!blizzard&&!cookieArena&&!r.lock&&!r.jump&&dist(r,lagoon.cannon)<5.5){
   r.flight={t:0,from:{x:r.x,y:r.y}};r.a=r.v=0;if(r===watch)beep(180,.4);return;
  }
  if(!r.item&&r.lives&&!r.jump)for(const b of crates)if(!b.cooldown&&dist(r,b)<3.3){
@@ -4709,7 +4870,8 @@ function updateBattle(dt){
  for(const r of racers)driveBattle(r,dt);
  battleWeapons(dt);
  racers.forEach((r,i)=>{for(let j=0;j<i;j++)battleContact(r,racers[j])});
- if(blizzard)for(const r of racers)bmClamp(r);else if(cookieArena)for(const r of racers)cvClamp(r);
+ if(blizzard)for(const r of racers)bmClamp(r);else if(cookieArena||dragonArena)for(const r of racers)cvClamp(r);
+ if(dragonArena)dragonHits();
  const alive=racers.filter(r=>r.lives);
  if(watch.finished)watch=alive[0]||racers.find(r=>!r.finished)||player;
  if(alive.length>1)return;
@@ -4758,8 +4920,8 @@ function lagoonCannon(x,y,k){
 function drawBattle(){
  const p=watch,a=p.a,dx=Math.cos(a),dy=Math.sin(a),h=altitude(p);
  camera={x:p.x-13*dx,y:p.y-13*dy,dx,dy,angle:a,height:7+h};
- if(skyrise)cityNight();else sky();
- if(blizzard)bmFloor();else if(cookieArena)cvFloor();else if(!skyrise){
+ if(dragonArena)djSky();else if(skyrise)cityNight();else sky();
+ if(dragonArena)djFloor();else if(blizzard)bmFloor();else if(cookieArena)cvFloor();else if(!skyrise){
  const sea=c.createLinearGradient(0,horizon,0,H);
  sea.addColorStop(0,'#138fc7');sea.addColorStop(1,'#1ce5d2');rect(0,horizon,W,H,sea);
  const origin={x:0,y:0},wave=Math.sin(clock*2)*.6;
@@ -4776,7 +4938,7 @@ function drawBattle(){
   const q=project(o,z);
   if(q&&q.d>4&&q.x>-400&&q.x<W+400)sprites.push({q,paint});
  }
- if(blizzard)bmDecorate(sprites);else if(cookieArena)cvDecorate(sprites);else if(!skyrise){
+ if(dragonArena)djScenery(sprites,add);else if(blizzard)bmDecorate(sprites);else if(cookieArena)cvDecorate(sprites);else if(!skyrise){
  for(let i=0;i<24;i++)add(polar(i*TAU/24,135+i%3*4),palm);
  add(lagoon.cannon,(x,y,k)=>{lagoonCannon(x,y,k);text('CANNON',x,y-7*k,clamp(k,12,22),'#ffec72','center',3)});
  }
@@ -4810,13 +4972,13 @@ function battleHUD(p){
  text(racers.filter(r=>r.lives).length+' LEFT',115,96,25);
  if(player.lives)inventory();
  const x=W-111,y=112;
- ellipse(x,y,97,97,'#10243ee8');if(!skyrise&&!blizzard&&!cookieArena){ellipse(x,y,88,88,'#1584aa');ellipse(x,y,80,80,'#ffe193');ellipse(x,y,28,28,'#1584aa')}
- const scale=skyrise?.48:blizzard?.37:cookieArena?.31:2/3;
+ ellipse(x,y,97,97,'#10243ee8');if(!dragonArena&&!skyrise&&!blizzard&&!cookieArena){ellipse(x,y,88,88,'#1584aa');ellipse(x,y,80,80,'#ffe193');ellipse(x,y,28,28,'#1584aa')}
+ const scale=dragonArena?.58:skyrise?.48:blizzard?.37:cookieArena?.31:2/3;
  const radar=o=>[x+(o.y*dx0-o.x*dy0)*scale,y-(o.x*dx0+o.y*dy0)*scale];
  const dx0=Math.cos(p.a),dy0=Math.sin(p.a);
- if(skyrise)roofRadar(radar);else if(blizzard)bmRadar(radar);else if(cookieArena)cvRadar(x,y,radar);
+ if(dragonArena)djRadar(radar);else if(skyrise)roofRadar(radar);else if(blizzard)bmRadar(radar);else if(cookieArena)cvRadar(x,y,radar);
  for(const b of crates)if(!b.cooldown)ellipse(...radar(b),cookieArena?1:2,cookieArena?1:2,'#176aff');
- if(!skyrise&&!blizzard&&!cookieArena)text('★',...radar(lagoon.cannon),19,'#ff7825','center',2);
+ if(!dragonArena&&!skyrise&&!blizzard&&!cookieArena)text('★',...radar(lagoon.cannon),19,'#ff7825','center',2);
  for(const r of racers)if(!r.finished&&r!==p){ellipse(...radar(r),5,5,'#172744');ellipse(...radar(r),3.6,3.6,r.lives?colorOf(r):'#adff00')}
  text('▲',...radar(p),19,'#fff','center',3);
  if(state==='countdown')text(Math.ceil(timer),550,290,114,'#dbff62','center',9);
