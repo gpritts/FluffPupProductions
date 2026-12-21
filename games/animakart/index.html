@@ -203,8 +203,8 @@ const characters=[
  {name:'Monkey',color:'#98552e',trim:'#59321e',light:'#e6b581'}
 ];
 const BUTTERFLY=characters.length;
-const FOX=BUTTERFLY+1,FIRE_WHALE=FOX+1,CAPYBARA=FIRE_WHALE+1;
-const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect',[FIRE_WHALE]:'animakart.grape.perfect',[CAPYBARA]:'animakart.watermelon.perfect'};
+const FOX=BUTTERFLY+1,FIRE_WHALE=FOX+1,CAPYBARA=FIRE_WHALE+1,ALBATROSS=CAPYBARA+1;
+const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect',[FIRE_WHALE]:'animakart.grape.perfect',[CAPYBARA]:'animakart.watermelon.perfect',[ALBATROSS]:'animakart.battle.perfect'};
 // Player recovery record. Preserve these earned keys when updating this copy.
 const recoveredUnlocks=['animakart.apple.perfect'];
 const unlocked=new Set();
@@ -256,6 +256,7 @@ characters.push({name:'Butterfly',color:'#9560fa',trim:'#422180',light:'#51caff'
 characters.push({name:'Fox',color:'#f35b25',trim:'#952d20',light:'#fff0d2'});
 characters.push({name:'Fire Whale',color:'#ef3032',trim:'#a3152c',light:'#ffd8a7'});
 characters.push({name:'Capybara',color:'#c78a51',trim:'#75442f',light:'#edb776'});
+characters.push({name:'Albatross',color:'#eaf8ff',trim:'#263953',light:'#ffbf53'});
 function choices(){return characters.map((_,id)=>id).filter(id=>id<BUTTERFLY||unlocked.has(id))}
 function cupDriver(){return cup.driver}
 function drawCharacter(ctx,index,x,y,scale,front){
@@ -391,6 +392,31 @@ function drawCharacter(ctx,index,x,y,scale,front){
   if(front)smile(6);
   else for(const s of [-1,1])stroke(s*12,0,s*17,12,trim,2);
   break;
+ case ALBATROSS:{
+  for(const s of [-1,1]){
+   shape([[s*10,9],[s*26,1],[s*49,-9],[s*44,1],[s*38,5],[s*41,6],[s*29,12],[s*18,17]],trim);
+   shape([[s*11,9],[s*31,1],[s*37,0],[s*31,6],[s*35,5],[s*17,15]],'#adcce2');
+  }
+  oval(0,1,23,25,'#99b9d4');oval(0,-1,22,24,body);
+  shape([[-13,-19],[-4,-31],[0,-24],[9,-29],[14,-18]],body);
+  oval(-3,-8,16,13,'#fff');
+  if(front){
+   for(const s of [-1,1]){
+    stroke(s*6,-9,s*18,-12,trim,3.4);
+    oval(s*11,-4,5,6,trim);
+   }
+   eyes(11,-4);
+   oval(0,10,12,7,'#ef8232');
+   oval(0,7,13,7,light);
+   shape([[-6,7],[7,7],[3,17],[-2,19]],'#ff9b37');
+   oval(-3,4,4,1.6,'#ffe196');
+  }else{
+   for(const s of [-1,1])stroke(s*16,-8,s*21,-10,trim,3);
+   oval(0,15,19,5,'#2984ae');
+   shape([[8,15],[30,18],[24,21],[28,25],[9,20]],'#18719c');
+  }
+  break;
+ }
  case CAPYBARA:{
   for(const d of [-1,1]){
    oval(d*19,-15,7,8,trim);oval(d*19,-15,4,5,'#502e27');
@@ -1256,7 +1282,7 @@ function characterMenu(){
  const box=panel('CHOOSE YOUR <em>RACER</em>',mode==='battle'?'BATTLE ROYALE':mode==='knockout'?'KNOCKOUT MODE':mode==='grandprix'?'GRAND PRIX':'SINGLE RACE');
  const grid=document.createElement('div');grid.className='characterGrid';
  const ids=choices();
- if(unlocked.size)grid.style.gridTemplateColumns='repeat('+(ids.length===10?5:ids.length===9?3:4)+',1fr)';
+ if(unlocked.size)grid.style.gridTemplateColumns='repeat('+(ids.length===13||ids.length===10?5:ids.length===9?3:4)+',1fr)';
  ids.forEach(index=>{
   const animal=characters[index];
   const card=button('',()=>{
@@ -1272,6 +1298,7 @@ function characterMenu(){
   card.appendChild(portrait(index));
   const name=document.createElement('div');name.textContent=animal.name;
   const home=cups.find(option=>option.driver===index);
+  if(mode==='battle'&&index===ALBATROSS)name.textContent+=' • +10%';
   if(mode==='grandprix'&&home)name.textContent+=' • +10% '+home.icon;
   card.appendChild(name);grid.appendChild(card);
  });
@@ -1305,7 +1332,7 @@ function raceSetup(){
   ko?characters[selectedCharacter].name.toUpperCase()+'  •  '+racers.length+' RACERS  •  '+(roundIndex===3?'WIN THE TROPHY':'TOP '+(racers.length-2)+' ADVANCE'):'DRIVER  •  '+characters[selectedCharacter].name.toUpperCase());
  if(mode==='battle'){
   const grid=document.createElement('div');grid.className='modeGrid';
-  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>','<strong>❄ BLIZZARD MOUNTAIN</strong><small>Drift around the ice walls. Avoid the freezing pool!</small>','<strong>🌃 THE SKYRISE</strong><small>Battle above the city. Watch the glowing edges and holes!</small>','<strong>🐉 DRAGON JUNGLE</strong><small>Dodge the low-flying dragon among the temples.</small>','<strong>🧸 CLAIRE&#39;S PLAYROOM</strong><small>Each second Claire gives four racers watermelons or takes a life from each.</small>'].entries()){
+  for(const [index,label] of ['<strong>🌴 LIME LAGOON</strong><small>Stay on the sand. Use the cannon to cross the lagoon.</small>','<strong>🍪 COOKIE VALLEY</strong><small>Four square sections. Find the mint gates to reach the center.</small>','<strong>❄ BLIZZARD MOUNTAIN</strong><small>Drift around the ice walls. Avoid the freezing pool!</small>','<strong>🌃 THE SKYRISE</strong><small>Battle above the city. Watch the glowing edges and holes!</small>','<strong>🐉 DRAGON JUNGLE</strong><small>Dodge the low-flying dragon among the temples.</small>','<strong>🧸 CLAIRE&#39;S PLAYROOM</strong><small>Every 5 seconds Claire gives four racers watermelons or takes a life from each.</small>'].entries()){
    const card=button(label,()=>{
     cookieArena=index===1;blizzard=index===2;skyrise=index===3;dragonArena=index===4;playroom=index===5;
     $('tip').textContent=battleTip();
@@ -1540,7 +1567,7 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(state==='characters'){
-  const ids=choices(),columns=ids.length===10?5:ids.length===9?3:4;
+  const ids=choices(),columns=ids.length===13||ids.length===10?5:ids.length===9?3:4;
   const shifts={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns};
   if(shifts[code]){
    selectedCharacter=ids[mod(ids.indexOf(selectedCharacter)+shifts[code],ids.length)];
@@ -4548,7 +4575,8 @@ function setPursuit(){
   if(chase!==b.chase){b.chase=chase;b.ai=0}
  }
 }
-let playroom=false,claireHappy=true,claireNext=1;
+const claireInterval=5;
+let playroom=false,claireHappy=true,claireNext=claireInterval;
 const toyColors=['#f95764','#ffd24c','#1bc4b1','#6175e8','#fa8d39'];
 const playCorners=Array.from({length:5},(_,i)=>polar(i*TAU/5,147));
 const playEdges=playCorners.map((a,i)=>{
@@ -4574,7 +4602,7 @@ function playBoundary(r,shot=false){
  }
 }
 function playSpawn(){
- claireHappy=true;claireNext=1;
+ claireHappy=true;claireNext=claireInterval;
  const start=Math.random()*TAU;
  racers.forEach((r,i)=>{
   const a=start+i*TAU/8+.14*Math.random();
@@ -4586,7 +4614,7 @@ function playSpawn(){
  }
 }
 function claireEvent(){
- claireNext++;
+ claireNext+=claireInterval;
  claireHappy=Math.random()<.5;
  const pool=racers.filter(r=>r.lives>0);
  for(let i=0;i<4&&pool.length;i++){
@@ -4974,6 +5002,7 @@ function driveBattle(r,dt){
  if(r.boost)speed=47;
  if(r.jump)speed=Math.max(speed,21);
  if(!r.lives)speed*=1.16;
+ else if(r===player&&roster[0]===ALBATROSS&&speed>0)speed*=1.1;
  r.v+=clamp(speed-r.v,-dt*(speed<0?52:32),dt*24);
  r.a+=r.steer*dt*(r.boost?1.85:2.65);
  if(blizzard){
@@ -5040,6 +5069,13 @@ function updateBattle(dt){
  const win=alive[0],box=panel(win===player?'YOU <em>WIN!</em>':win?'LAST KART <em>STANDING</em>':'DRAW!',battleName()+' • BATTLE ROYALE');
  const winner=document.createElement('div');winner.className='subtitle';
  winner.innerHTML=win?driverName(win.id)+' • '+win.lives+' ♥':'NO SURVIVORS';box.appendChild(winner);
+ if(win===player&&player.lives===4&&level>=1&&!unlocked.has(ALBATROSS)){
+  unlocked.add(ALBATROSS);
+  const saved=persistUnlocks();
+  const reward=document.createElement('div');reward.className='subtitle green';
+  reward.textContent='ALBATROSS UNLOCKED!  +10% SPEED IN BATTLE ROYALE'+(saved?'':' • USE SAVE UNLOCKS');
+  box.appendChild(reward);
+ }
  actions(box,button('MAIN MENU',mainMenu,'back'),button('PLAY AGAIN ▶',startBattle));
 }
 function lagoonDisc(center,r,color){
@@ -5144,7 +5180,7 @@ function battleHUD(p){
  text('▲',...radar(p),19,'#fff','center',3);
  if(playroom&&state==='racing'){
   round(27,139,176,42,10,claireHappy?'#146858':'#ac2546');
-  text(claireNext===1?'GET READY':claireHappy?'HAPPY  + 🍉':'ANGRY  −1 ♥',115,160,18);
+  text(claireNext===claireInterval?'GET READY':claireHappy?'HAPPY  + 🍉':'ANGRY  −1 ♥',115,160,18);
  }
  if(state==='countdown')text(Math.ceil(timer),550,290,114,'#dbff62','center',9);
  else if(noticeTime>0)text(notice,550,85,27,noticeColor,'center',5);
