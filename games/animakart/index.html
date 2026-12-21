@@ -573,7 +573,7 @@ courses.push({
 });
 const SHORE=courses.length;
 courses.push({
- name:'Crabby Shore',icon:'🦀',accent:'#ffac75',song:'Thunder Tide',
+ name:'Crabby Shore',icon:'🦀',accent:'#ffac75',song:'Rain on the Pier',
  points:[[85,220],[89,175],[115,137],[105,91],[146,61],[201,50],[239,68],[244,95],[223,140],[236,168],[278,177],[335,162],[376,120],[393,92],[411,101],[421,148],[403,195],[358,221],[291,229],[237,226],[218,243],[229,275],[272,308],[322,330],[365,333],[383,350],[364,386],[320,405],[251,403],[193,390],[146,366],[114,333],[94,292],[85,256]],
  pickups:[[105,91],[236,168],[320,405]],pads:[[146,366,-2],[114,333,1],[94,292,0]],
  obstacles:[[178,51,-6],[190,50,3],[202,50,-3],[214,52,6],[226,57,-5],
@@ -603,7 +603,7 @@ courses.push({
 });
 const HOUSE=courses.length;
 courses.push({
- name:'Horror House',icon:'👻',accent:'#bda2ff',song:'Midnight Waltz',
+ name:'Horror House',icon:'👻',accent:'#bda2ff',song:'The Hollow Chapel',
  points:[[110,215],[110,153],[114,107],[132,83],[154,80],[212,80],[239,84],[250,116],[249,179],[257,219],[284,233],[318,233],[350,233],[450,233],[525,233],[554,236],[565,267],[565,355],[561,405],[536,421],[496,421],[382,421],[267,417],[239,408],[219,381],[197,349],[169,340],[144,364],[130,402],[98,404],[81,377],[84,329],[104,272]],
  pickups:[[188,80],[565,276],[209,366]],pads:[[541,420,0],[518,421,0]],
  obstacles:[[111,116,-7],[119,99,5],[130,86,-3],[279,233,8],[293,233,-6],[306,233,3],[141,377,-6],[132,399,6],[113,407,-3],[95,402,6]]
@@ -718,6 +718,7 @@ function whaleBites(){
   if(Math.hypot(gap(r,o),r.x-o.x)<5.8&&stunKart(r,'whale'))o.reaction=.72;
  }
 }
+const shoreInterval=3;
 let storm=null;
 function charged(pad){
  return courseID===SHORE&&storm&&storm.target===pad&&storm.next-elapsed<=2;
@@ -726,8 +727,8 @@ function onPanel(r,pad){return Math.abs(gap(r,pad))<=5.5&&Math.abs(r.x-pad.x)<=4
 function strikePanel(){
  if(!storm||elapsed<storm.next)return;
  const pad=storm.target;
- storm.hit=pad;storm.next+=10;storm.target=pads[Math.floor(Math.random()*pads.length)];
- beep(76,.45,'sawtooth',.08);beep(45,.6,'triangle',.12,.09);
+ storm.hit=pad;storm.next+=shoreInterval;storm.target=pads[Math.floor(Math.random()*pads.length)];
+ thunder();
  for(const r of racers)if(onPanel(r,pad)&&stunKart(r,'lightning')){
   r.padVisits[pad.id]=Math.round((r.s-pad.s)/L);
  }
@@ -908,9 +909,9 @@ songs.push({bpm:144,wave:'triangle',roots:[40,41,40,35,45,41,35,40],
 songs.push({bpm:142,wave:'sine',roots:[38,45,47,43,40,42,43,45],
  melody:[74,81,86,0,85,81,78,0,76,81,85,88,0,85,81,0,83,78,74,78,83,86,90,0,91,86,83,79,0,81,83,0,
   88,83,79,76,79,83,86,0,85,81,78,81,85,90,0,88,86,83,79,74,79,83,86,91,88,85,81,76,81,85,86,0]});
-songs.push({bpm:154,wave:'triangle',roots:[38,38,34,36,38,41,36,33],
- melody:[74,0,77,81,0,79,77,72,74,0,81,84,81,77,0,74,70,77,82,0,81,77,74,0,72,0,79,84,82,79,76,72,
-  74,81,86,0,84,81,77,0,77,84,89,0,88,84,81,77,76,79,84,86,84,79,76,72,73,76,81,85,88,85,81,0]});
+songs.push({bpm:82,roots:[38,34,41,36,38,31,34,33],
+ melody:[81,0,79,77,0,76,74,0, 77,0,0,74,72,0,0,0, 72,0,76,77,81,0,79,0, 76,0,74,0,72,0,0,0,
+  81,0,84,0,81,79,77,76, 74,0,0,70,69,0,67,0, 70,0,74,77,0,76,74,0, 73,0,69,0,0,73,76,0]});
 songs.push({bpm:162,wave:'triangle',roots:[38,38,34,33,38,41,36,33],
  melody:[62,69,74,0,77,76,74,69,62,69,74,81,0,77,76,74,70,77,82,0,81,77,74,70,69,73,76,81,85,81,76,73,
   74,0,81,86,84,81,77,74,77,81,84,89,88,84,81,77,72,79,84,0,86,84,79,76,73,76,81,85,88,85,81,0]});
@@ -920,9 +921,9 @@ songs.push({bpm:146,wave:'triangle',roots:[48,43,45,41,48,45,41,43],
 songs.push({bpm:150,wave:'triangle',roots:[38,34,36,33,38,41,39,33],
  melody:[62,69,74,0,69,74,77,76,70,0,74,77,82,77,74,0,72,79,84,0,79,76,72,67,69,73,76,81,85,0,81,76,
   74,0,69,74,77,81,86,84,77,81,84,89,0,84,81,77,75,82,87,86,82,79,75,0,73,0,76,81,85,81,76,69]});
-songs.push({bpm:132,wave:'triangle',roots:[45,41,40,40,45,38,41,40],
- melody:[81,0,76,72,0,76,81,83,84,0,81,77,0,81,84,88,83,0,79,76,0,79,83,86,84,83,80,76,0,80,83,0,
-  81,0,88,84,81,0,76,72,74,77,81,86,0,84,81,77,77,81,84,89,88,84,81,77,76,80,83,88,86,83,80,0]});
+songs.push({bpm:108,roots:[38,38,34,33,38,39,32,33],
+ melody:[74,0,0,0,73,74,0,81, 80,0,77,0,76,0,0,0, 77,0,0,74,70,0,74,0, 73,0,0,0,69,70,69,0,
+  86,0,85,86,0,81,77,0, 75,0,79,0,82,0,0,0, 80,0,0,77,74,0,71,0, 73,0,76,0,81,0,0,0]});
 songs.push({bpm:158,wave:'triangle',roots:[48,43,45,41,48,40,41,43],
  melody:[76,79,84,0,88,84,79,76,74,79,83,86,0,83,79,74,81,84,88,0,91,88,84,81,77,81,84,89,88,84,81,0,
   84,88,91,0,93,91,88,84,83,79,76,79,83,86,88,0,89,84,81,77,81,84,89,88,86,83,79,74,79,83,86,91]});
@@ -972,9 +973,65 @@ function drum(t,kind){
 const faultLine={bpm:172,roots:[38,38,41,36,38,34,36,37],
  melody:[0,0,74,0,0,77,76,0,74,0,0,69,72,0,73,0,77,81,84,0,81,0,77,76,72,0,67,0,72,74,76,0,
   86,0,81,84,86,0,89,88,82,0,77,0,74,77,81,82,84,0,79,0,84,86,87,86,85,81,76,73,0,73,76,81]};
+const skybreaker={bpm:188,roots:[40,36,43,38,40,36,38,35],
+ melody:[76,83,88,86,83,79,76,79, 84,0,79,84,88,91,88,84, 83,86,91,0,90,86,83,79, 81,86,90,93,90,86,81,78,
+  88,0,83,88,91,95,91,88, 84,88,91,96,95,91,88,84, 86,90,93,0,95,93,90,86, 83,87,90,95,90,87,83,75]};
 let playingSong=null;
+function thunder(){
+ if(!audio||!sound)return;
+ const now=audio.currentTime;
+ // A sharp crack followed by two overlapping rolls of low thunder.
+ for(const [delay,cut,level,len] of [[0,3900,.29,.21],[.035,290,.68,1.65],[.36,165,.49,1.85]]){
+  const t=now+delay,src=audio.createBufferSource(),filter=audio.createBiquadFilter(),amp=audio.createGain();
+  src.buffer=noiseBuffer;src.loop=true;src.playbackRate.value=delay? .67+delay:1;
+  filter.type='lowpass';filter.frequency.setValueAtTime(cut,t);
+  filter.frequency.exponentialRampToValueAtTime(78,t+len);
+  amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(level,t+(delay?.07:.004));
+  amp.gain.exponentialRampToValueAtTime(.0001,t+len);
+  src.connect(filter);filter.connect(amp);amp.connect(audio.destination);
+  src.start(t);src.stop(t+len+.02);
+ }
+ beep(59,.91,'sine',.14,.06);
+}
+function rainBeat(t,beat,b,bar,root,n){
+ const third=[3,4,4,4,3,3,4,4][bar];
+ if(!b)tone(midi(root),beat*8,'triangle',.12,t,musicBus);
+ const note=root+[12,19,24,24+third,31,24+third,24,19][b];
+ tone(midi(note),beat*2.6,'sine',.058,t,musicBus);
+ if(n){
+  tone(midi(n),beat*3.6,'triangle',.105,t,musicBus);
+  tone(midi(n)*2.003,beat*1.3,'sine',.031,t,musicBus);
+  tone(midi(n),beat*1.8,'sine',.032,t+beat*1.5,musicBus);
+ }
+ const rain=audio.createBufferSource(),filter=audio.createBiquadFilter(),amp=audio.createGain();
+ rain.buffer=noiseBuffer;rain.loop=true;rain.playbackRate.value=.87+.04*b;
+ filter.type='highpass';filter.frequency.value=2100;
+ amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(.025,t+beat*.5);amp.gain.linearRampToValueAtTime(0,t+beat*1.5);
+ rain.connect(filter);filter.connect(amp);amp.connect(musicBus);rain.start(t);rain.stop(t+beat*1.5);
+}
+function organPipe(note,t,length,volume){
+ const g=audio.createGain();g.connect(musicBus);
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(volume,t+.046);
+ g.gain.setValueAtTime(volume*.87,t+length*.78);g.gain.exponentialRampToValueAtTime(.0001,t+length+.45);
+ for(const [ratio,gain] of [[1,1],[2.003,.52],[3,.29],[4.006,.18],[6,.075]]){
+  const pipe=audio.createOscillator(),stop=audio.createGain();
+  pipe.frequency.value=midi(note)*ratio;stop.gain.value=gain;
+  pipe.connect(stop);stop.connect(g);pipe.start(t);pipe.stop(t+length+.47);
+ }
+}
+function chapelBeat(t,beat,b,bar,root,n){
+ if(!b){
+  organPipe(root,t,beat*7.9,.077);
+  const third=[3,3,4,4,3,4,3,4][bar];
+  for(const v of [12,12+third,bar===6?18:19])organPipe(root+v,t,beat*7.5,.035);
+ }
+ if(n){
+  organPipe(n,t,beat*1.4,.065);
+  tone(midi(n)*.997,beat*3,'sine',.036,t+.26,musicBus);
+ }
+}
 function raceSong(){
- if(courseID===CLOUDWAY&&skyStorm)return songs[SHORE];
+ if(courseID===CLOUDWAY&&skyStorm)return skybreaker;
  if(courseID===VOLCANIC&&eruptionAt!==null)return faultLine;
  return songs[courseID];
 }
@@ -1010,6 +1067,17 @@ function updateAudio(){
  while(nextNote<audio.currentTime+.12){
   const t=nextNote,i=step%64,b=i%8,bar=Math.floor(i/8);
   const root=song.roots[bar],n=song.melody[i];
+  if(song===songs[SHORE]||song===songs[HOUSE]){
+   const play=song===songs[HOUSE]?chapelBeat:rainBeat;
+   play(t,beat,b,bar,root,n);nextNote+=beat;step++;continue;
+  }
+  if(song===skybreaker){
+   rockBeat(t,beat,b,bar,root,n);
+   if(b===0||b===4)drum(t+beat*.5,'kick');
+   if(b===7||bar===7)drum(t+beat*.5,'snare');
+   if(n&&b%2===0)tone(midi(n-5),beat*1.2,'triangle',.08,t,musicBus);
+   nextNote+=beat;step++;continue;
+  }
   if(song===faultLine){rockBeat(t,beat,b,bar,root,n);nextNote+=beat;step++;continue}
   if(n){
    tone(midi(n),beat*(courseID===2?1.85:1.35),song.wave,(courseID===0||courseID===DOGGO)?.055:.13,t,musicBus);
@@ -1085,7 +1153,7 @@ let berryDrop=null;
 const dropDuration=.44;
 function resetRace(){
  skyStorm=null;
- storm=courseID===SHORE?{next:10,target:pads[Math.floor(Math.random()*pads.length)],hit:null}:null;
+ storm=courseID===SHORE?{next:shoreInterval,target:pads[Math.floor(Math.random()*pads.length)],hit:null}:null;
  berryDrop=null;
  const grid=mode==='knockout'?knockoutGrid:fullGrid;
  racers=grid.map((id,i)=>makeKart(id,-5-Math.floor(i/2)*6.2,i%2?3.8:-3.8));
@@ -1268,12 +1336,12 @@ function trackTip(){
   '♫ Hilltop Sprint  •  Use an apple or watermelon at the three shortcut gates!',
   '♫ Rattling Dunes  •  Dodge skeletons and take the gaps with an apple or watermelon.',
   '♫ Polar Prism  •  Steer early on ice. Pass either side of the island and avoid open water.',
-  '♫ Thunder Tide  •  Dodge the crabs. A red panel warns of a lightning strike every 10 seconds.',
+  '♫ Rain on the Pier  •  Dodge the crabs. A red panel warns of a lightning strike every 3 seconds.',
   '♫ Molten Current  •  Dodge the whales and ride the twin boosts into the cannon!',
   '♫ Canopy Swing  •  Ride the twin boosts to the cannon, then line up for the rope bridge.',
   '♫ Ashfall → Fault Line  •  Eruptions begin on lap 2. Dodge the glowing targets and boost through wall gaps.',
-  '♫ Midnight Waltz  •  Choose a corridor, dodge the ghosts and take the cannon home.',
-  '♫ Sugar Rush → Thunder Tide  •  No guardrails! Dodge the glowing lightning targets on lap 3.'
+  '♫ The Hollow Chapel  •  Choose a corridor, dodge the ghosts and take the cannon home.',
+  '♫ Sugar Rush → Skybreaker  •  No guardrails! Dodge the glowing lightning targets on lap 3.'
  ][courseID];
 }
 function startChampionship(){
@@ -2622,8 +2690,7 @@ function stormSky(){
   const x=i*103-mod(camera.angle*380+clock*(9+j*4),309);
   ellipse(x,88-j*43+20*Math.cos(i*TAU/3+j),112,47+j*9,['#424865','#292f51','#191d39'][j]);
  }
- const wave=Math.floor(clock/4.7);
- if(mod(clock,4.7)<.29)thunderBolt(130+mod(wave*331,830),horizon,wave);
+ if(storm.hit&&elapsed-storm.next+shoreInterval<.17)rect(0,0,W,horizon,'#dfebff38');
  const sea=c.createLinearGradient(0,horizon,0,H);
  sea.addColorStop(0,'#214460');sea.addColorStop(1,'#061528');rect(0,horizon,W,H,sea);
  for(let i=0;i<120;i++){
@@ -2632,7 +2699,7 @@ function stormSky(){
  }
 }
 function downpour(){
- const age=elapsed-(storm.next-10);
+ const age=elapsed-(storm.next-shoreInterval);
  if(storm.hit&&age<.38){
   const d=gap(player,storm.hit),p=project(world(storm.hit));
   if(p&&d> -8&&d<170)thunderBolt(p.x,p.y,storm.next);
