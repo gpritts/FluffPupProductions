@@ -688,7 +688,7 @@ function strikeLocations(){
 }
 function cloudWeather(){
  if(!skyStorm){
-  if(player.s<2*L)return;
+  if((multi()?Math.max(...racers.filter(human).map(r=>r.s),player.s):player.s)<2*L)return;
   skyStorm={next:elapsed+2,warning:strikeLocations(),hits:[]};
   notify('FINAL LAP STORM!','#a5edff',1.2);
  }
@@ -731,7 +731,7 @@ function corridor(s){
 let eruptionAt=null;
 function erupt(){
  if(eruptionAt===null){
-  if(player.s<L)return;
+  if((multi()?Math.max(...racers.filter(human).map(r=>r.s),player.s):player.s)<L)return;
   eruptionAt=elapsed;notify('ERUPTION!','#ffad62',1.3);
  }
  if(elapsed+1e-8<eruptionAt)return;
@@ -1290,7 +1290,8 @@ function resetRace(){
  storm=courseID===SHORE?{next:shoreInterval,target:pads[Math.floor(Math.random()*pads.length)],hit:null}:null;
  berryDrop=null;
  const grid=mode==='knockout'?knockoutGrid:fullGrid;
- racers=grid.map((id,i)=>makeKart(id,-5-Math.floor(i/2)*6.2,i%2?3.8:-3.8));
+ const startingOrder=multi()&&grid.length===8?[...grid.filter(id=>id>=names.length),...Array.from({length:names.length},(_,i)=>i)]:grid;
+ racers=startingOrder.map((id,i)=>makeKart(id,-5-Math.floor(i/2)*6.2,i%2?3.8:-3.8));
  player=byId(0)||racers.at(-1);bots=racers.filter(r=>!human(r));
  for(const box of boxes)box.cooldown=0;
  for(const sc of shortcuts)if(sc.box)sc.box.cooldown=0;
@@ -4199,7 +4200,7 @@ function hud(){
   round(22,316,176,39,10,'#10476eee');const d=islandS-mod(player.s,L);
   text(courseID===PARK&&d>0&&d<95?'←  SPLIT  →':courseID===PARK&&(exposed(player.s,1)||exposed(player.s,-1))?'DEEP WATER':'SLIPPERY ICE',110,336,17,'#abf5ff');
  }
- inventory();round(446,23,208,49,12,'#11263ebe');text(format(elapsed),550,49,29);
+ if(!splitDrawing){inventory();round(446,23,208,49,12,'#11263ebe');text(format(elapsed),550,49,29)}
  minimap();
  if(mode==='knockout'){
   round(884,197,195,48,10,'#11263edb');
@@ -4208,7 +4209,7 @@ function hud(){
  }
  if(mode==='grandprix'){
   round(884,197,195,38,10,'#11263edb');
-  text(`GP ${roundIndex+1}/4  •  ${standings[0].total} PTS`,981,217,17,'#ffe385');
+  text(`GP ${roundIndex+1}/4  •  ${standings[player.id]?.total||0} PTS`,981,217,17,'#ffe385');
  }
  round(888,544,190,76,15,'#11263ede');
  text(Math.round(forwardSpeed(player)*3.6),995,578,42,player.boost>0?'#ffdc55':'#fff','right');
@@ -4219,7 +4220,7 @@ function hud(){
   round(334,82,432,62,13,Math.sin(clock*15)>0?'#9d2643f5':'#54234cf5');
   fruit(BLUE,368,112,47);text('INCOMING BLUEBERRY!',566,102,22);
   const action=player.jump>threat.remaining||player.melon>threat.remaining?'PROTECTED':player.item===MANGO?(threat.remaining<jumpTime?'SPACE TO JUMP':'GET READY TO JUMP'):player.item===ORANGE?'SPACE TO BLOCK • −25% FOR 2s':player.item===BANANA?'SPACE TO BLOCK':player.item===MELON?'SPACE FOR SHIELD':`IMPACT IN ${threat.remaining.toFixed(1)} s`;
-  text(action,566,128,16,'#ffe373');rect(348,139,404*(1-threat.remaining/threat.duration),3,'#ffdb66');
+  text(splitDrawing&&player.id===0?action.replace('SPACE','F'):action,566,128,16,'#ffe373');rect(348,139,404*(1-threat.remaining/threat.duration),3,'#ffdb66');
  }
  if(noticeTime>0&&state==='racing')text(notice,550,threat?174:111,28,noticeColor,'center',6);
  else if(Math.abs(player.x)>HALF&&!powered(player)&&state==='racing'){
@@ -5343,7 +5344,7 @@ function draw(){
 }
 // Sessions and local controls
 let session='solo',names=[],picks=[],localSlot=0,choosing=0,room=null,peer=null,epoch=0;
-let splitDrawing=false,localMenu=false,guestFrame=0,networkTick=0;
+let splitDrawing=false,guestFrame=0,networkTick=0;
 const multi=()=>session!=='solo',isGuest=()=>session==='guest',hosting=()=>session==='host';
 const raceActive=()=>['racing','paused','countdown'].includes(state);
 const icons=['🌴','🍪','❄','🌃','🐉','🧸'];
@@ -5381,7 +5382,7 @@ function home(){
  const grid=note(box,'','modeGrid');
  grid.append(button('<span class="symbol">🏎️</span><strong>SINGLE PLAYER</strong><small>Race against the computer</small>',mainMenu,'modeCard'),
  button('<span class="symbol">🎮</span><strong>2 PLAYER</strong><small>Side by side on this screen</small>',duoMenu,'modeCard'),
- button('<span class="symbol">🌐</span><strong>ONLINE MULTIPLAYER</strong><small>Private room • 2–8 devices</small>',onlineMenu,'modeCard'));
+ button('<span class="symbol">🌐</span><strong>ONLINE MULTIPLAYER</strong><small>Private room • 2–8 devices</small>',()=>onlineMenu(),'modeCard'));
 }
 function duoMenu(){
  session='duo';names[1]=cleanName(savedName(1)).trim()||'Player 2';state='players';
@@ -5500,7 +5501,9 @@ function viewFor(id){
 function renderGame(){
  if(!multi()||!raceActive()){draw();return}
  if(session!=='duo'){
-  if(viewFor(localSlot))text('SPECTATING',550,110,21,'#fff','center',4);return;
+  if(viewFor(localSlot))text('SPECTATING',550,110,21,'#fff','center',4);
+  if(isGuest()&&guestFrame&&performance.now()-guestFrame>2500)text('WAITING FOR HOST…',550,277,30,'#ffde88','center',5);
+  return;
  }
  splitDrawing=true;
  for(let i=0;i<2;i++){
@@ -5517,7 +5520,10 @@ function renderGame(){
    round(10,78,163,51,9,'#101e39ea');if(r.item)fruit(r.item,36,103,36);
    text(r.item?r.item.toUpperCase():'NO ITEM',r.item?59:22,98,13,'white','left');
    text(i?'SPACE':'F',r.item?59:22,117,12,tint,'left');
-   if(incoming(r))text('BLUEBERRY!',275,155,20,'#ffe354','center',4);
+   if(mode!=='battle'){
+    const subtitle=mode==='grandprix'?'GP '+(roundIndex+1)+'/4   '+standings[i].total+' PTS':mode==='knockout'?knockoutTitle():format(elapsed);
+    round(236,11,150,33,9,'#10243ede');text(subtitle,311,28,15,'#fff');
+   }
    if(mode!=='battle'){c.save();c.translate(-245,0);c.scale(.72,.72);const old=[player,bots];player=r;bots=racers.filter(b=>b!==r);minimap();[player,bots]=old;c.restore()}
   }
   c.restore();
@@ -5672,7 +5678,7 @@ async function connectRoom(join){
 function beginSync(){
  if(!hosting())return;
  room.phase='live';room.inputs={};networkTick=0;
- cast({type:'start',mode,roster,level,courseID,roundIndex,cup:cups.indexOf(cup),arena:arenaIndex(),grid:knockoutGrid});
+ cast({type:'start',mode,roster,level,courseID,roundIndex,cup:cups.indexOf(cup),arena:arenaIndex(),grid:knockoutGrid,points:standings.map(s=>s.total)});
  sendFrame();
 }
 const syncKeys='s x v steer slide impact item boost fall jump berrySlow orangeSlow boostKind stun immune melon spin pickupFlash travel finished flight lives a'.split(' ');
@@ -5707,7 +5713,7 @@ function receivePacket(d){
  if(d.type==='start'){
   mode=d.mode;level=d.level;roster=d.roster;roundIndex=d.roundIndex;cup=cups[d.cup];knockoutGrid=d.grid;
   cookieArena=d.arena===1;blizzard=d.arena===2;skyrise=d.arena===3;dragonArena=d.arena===4;playroom=d.arena===5;
-  selectedCharacter=roster[localSlot];selectedCourse=d.courseID;
+  standings=d.points.map(total=>({total}));selectedCharacter=roster[localSlot];selectedCourse=d.courseID;
   room.phase='live';guestFrame=0;startRound();room.lastMask=-1;
  }
  if(d.type==='frame'&&room.phase==='live'){
@@ -5765,7 +5771,7 @@ function multiResults(result){
   unlocked.add(prize);persistUnlocks();note(box,characters[prize].name.toUpperCase()+' UNLOCKED!','subtitle green');
  }
  if(isGuest()){note(box,'Waiting for the host…');actions(box,button('LEAVE ROOM',home,'back'));return}
- const buttons=[button('GAME MODES',mainMenu,'back')];
+ const buttons=[button('MAIN MENU',mainMenu,'back')];
  if(more){
   buttons.push(button(ko?'NEXT COURSE ▶':'NEXT RACE ▶',()=>{
    roundIndex++;
