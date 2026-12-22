@@ -1289,8 +1289,8 @@ function resetRace(){
  skyStorm=null;
  storm=courseID===SHORE?{next:shoreInterval,target:pads[Math.floor(Math.random()*pads.length)],hit:null}:null;
  berryDrop=null;
- const grid=mode==='knockout'?knockoutGrid:fullGrid;
- const startingOrder=multi()&&grid.length===8?[...grid.filter(id=>id>=names.length),...Array.from({length:names.length},(_,i)=>i)]:grid;
+ const grid=mode==='knockout'?knockoutGrid:flexibleField()?fullGrid.filter(id=>id<roster.length):fullGrid;
+ const startingOrder=multi()&&(grid.length===8||flexibleField())?[...grid.filter(id=>id>=names.length),...Array.from({length:names.length},(_,i)=>i)]:grid;
  racers=startingOrder.map((id,i)=>makeKart(id,-5-Math.floor(i/2)*6.2,i%2?3.8:-3.8));
  player=byId(0)||racers.at(-1);bots=racers.filter(r=>!human(r));
  for(const box of boxes)box.cooldown=0;
@@ -1479,6 +1479,25 @@ function raceSetup(){
   },'choice');
   b.classList.toggle('selected',level===index);grid.appendChild(b);
  });
+ if(hosting()&&flexibleField()){
+  const countLabel=document.createElement('div'),options=document.createElement('div');
+  countLabel.className='subtitle';options.className='levels';
+  options.style.gridTemplateColumns='repeat('+(9-names.length)+',1fr)';
+  const refresh=()=>{
+   const n=cpuCount();
+   countLabel.textContent='CPU RACERS  •  '+(names.length+n)+' TOTAL';
+   for(const [i,b] of Array.from(options.children).entries()){
+    b.classList.toggle('selected',i===n);
+    b.setAttribute('aria-pressed',String(i===n));
+   }
+   label.style.display=grid.style.display=n?'':'none';
+  };
+  for(let i=0;i<=8-names.length;i++){
+   const b=button(String(i),()=>{room.cpuCount=i;refresh()},'choice');
+   b.setAttribute('aria-label',i+' CPU racer'+(i===1?'':'s'));options.appendChild(b);
+  }
+  box.insertBefore(countLabel,label);box.insertBefore(options,label);refresh();
+ }
  box.appendChild(grid);
  }
  const tip=document.createElement('div');tip.id='tip';
@@ -4356,7 +4375,7 @@ for(let i=0;i<6;i++){
 function bmSpawn(){
  const first=Math.random()*TAU;
  racers.forEach((r,i)=>{
-  const a=first+TAU*i/8+.12*Math.random();
+  const a=first+TAU*i/racers.length+.12*Math.random();
   Object.assign(r,polar(a,65+Math.random()*12),{a:a+Math.PI/2,vx:0,vy:0});
  });
  crates=bmBoxes.map(b=>({...b,cooldown:0}));
@@ -4459,7 +4478,7 @@ function onRoof(p){
 function roofSpawn(){
  const offset=Math.random()*TAU;
  racers.forEach((r,i)=>{
-  const a=offset+i*TAU/8+.17*Math.random();
+  const a=offset+i*TAU/racers.length+.17*Math.random();
   r.x=126*Math.cos(a);r.y=73*Math.sin(a);r.a=bearing(r,{x:0,y:0});
  });
  crates=roof.boxes.map(b=>({...b,cooldown:0}));
@@ -4560,7 +4579,7 @@ const djRadius=p=>Math.hypot(p.x/155,p.y/103);
 function djSpawn(){
  const start=Math.random()*TAU;
  racers.forEach((r,i)=>{
-  const a=start+i*TAU/8+.18*Math.random();
+  const a=start+i*TAU/racers.length+.18*Math.random();
   Object.assign(r,djPoint(a,.81),{a:a+Math.PI});
  });
  for(const [x,y] of [[0,0],[-102,0],[102,0],[0,72],[0,-72]])
@@ -4731,7 +4750,7 @@ function playSpawn(){
  claireHappy=true;claireNext=claireInterval;
  const start=Math.random()*TAU;
  racers.forEach((r,i)=>{
-  const a=start+i*TAU/8+.14*Math.random();
+  const a=start+i*TAU/racers.length+.14*Math.random();
   Object.assign(r,polar(a,95+Math.random()*10),{a:a+Math.PI});
  });
  for(let i=0;i<5;i++){
@@ -4968,7 +4987,7 @@ function startBattle(){
  initAudio();courseID=playroom?COOKIE:dragonArena?JUNGLE:skyrise?0:blizzard?PARK:cookieArena?COOKIE:2;buildTrack();resetRace();
  const first=Math.random()*TAU;
  racers.forEach((r,i)=>{
-  const a=first+i*TAU/8+Math.random()*.38;
+  const a=first+i*TAU/racers.length+Math.random()*.38;
   Object.assign(r,polar(a,73+Math.random()*22),{a:a+Math.PI/2,lives:4,lock:0,ai:0,plan:0});
  });
  crates=[];bombs=[];splashes=[];watch=player;
@@ -5376,9 +5395,16 @@ function duoMenu(){
  $('animakartApp').querySelector('.controls').textContent='P1   W / A / D · F Item · S Select     |     P2   Arrows · Space Item · Enter Select';
  actions(box,button('BACK',home,'back'),button('CHOOSE MODE ▶',mainMenu));
 }
+function flexibleField(){
+ return (hosting()||isGuest())&&(mode==='single'||mode==='battle');
+}
+function cpuCount(){
+ const seats=8-names.length;
+ return flexibleField()?Math.min(room?.cpuCount??2,seats):seats;
+}
 function multiRoster(){
  const cpu=Array.from({length:8},(_,i)=>i).filter(i=>!picks.includes(i));
- while(cpu.length>8-names.length)cpu.splice(Math.floor(Math.random()*cpu.length),1);
+ while(cpu.length>cpuCount())cpu.splice(Math.floor(Math.random()*cpu.length),1);
  roster=[...picks,...cpu];selectedCharacter=picks[0];
 }
 function chooseDrivers(){
@@ -5586,7 +5612,7 @@ function lobby(){
   const row=note(box,name,'roomRow'),b=document.createElement('b');
   b.textContent=i===0?'HOST':i===localSlot?'YOU':'READY';row.appendChild(b);
  });
- note(box,hosting()?'Share the code. Empty slots will be filled by CPU racers.':'Waiting for the host to begin…');
+ note(box,hosting()?'Share the code. Choose CPU racers in Single Race and Battle Royale.':'Waiting for the host to begin…');
  const buttons=[button('LEAVE ROOM',home,'back')];
  if(hosting())buttons.push(button('BEGIN ▶',()=>{if(names.length<2){note(box,'Waiting for another device to join.');return}mainMenu()}));
  actions(box,...buttons);
