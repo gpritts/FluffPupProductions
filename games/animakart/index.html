@@ -5822,8 +5822,15 @@ function receivePacket(d){
  if(d.type==='frame'&&room.phase==='live'){
   const received=performance.now();
   for(const row of d.r){
-   const k=byId(row[0]),shown={...k};k.shortcut=shortcuts[row[1]]||null;
+   const k=byId(row[0]),shown={...k};
+   // Keep the last renderable race pose if a host sends invalid motion data.
+   if(mode!=='battle'&&!raceFields.every(key=>Number.isFinite(row[2+syncKeys.indexOf(key)]))){
+    motion.delete(k.id);continue;
+   }
+   k.shortcut=shortcuts[row[1]]||null;
    syncKeys.forEach((key,i)=>k[key]=row[i+2]);
+   // Hosts predating guest prediction omit the sideways collision impulse.
+   if(!Number.isFinite(k.kick))k.kick=0;
    queueMotion(k,shown,received,d.state);
   }
   [shots,oranges,peels,grapes,bombs,splashes,berryDrop]=JSON.parse(d.effects,(k,v)=>{
