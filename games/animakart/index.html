@@ -749,7 +749,7 @@ function cityPaths(s){
 }
 function addCityVehicle(lane,s){
  const index=cityTraffic.length,truck=index%3===1||index%7===5;
- cityTraffic.push({s,x:cityLanes[lane],speed:[19,22,25][lane],truck,
+ cityTraffic.push({s,x:cityLanes[lane],speed:[20,23,27][lane],truck,
   paint:['#b84648','#d9dfe8','#3468b5','#b99140','#717f8e','#457d63'][index%6]});
 }
 function updateCityTraffic(dt){
@@ -761,7 +761,7 @@ function updateCityTraffic(dt){
    const s=L*(.5+i)/16,next={s};
    if(busy.some(vehicle=>Math.abs(gap(next,vehicle))<38)||
       racers.some(r=>!r.finished&&Math.abs(gap(r,next))<105))continue;
-   addCityVehicle(lane,s);nextTraffic=elapsed+3.8;break;
+   addCityVehicle(lane,s);nextTraffic=elapsed+3.2;break;
   }
  }
 }
@@ -1419,7 +1419,7 @@ function resetRace(){
  skyStorm=null;
  storm=courseID===SHORE?{next:shoreInterval,target:pads[Math.floor(Math.random()*pads.length)],hit:null}:null;
  berryDrop=null;
- cityTraffic=[];nextTraffic=12;
+ cityTraffic=[];nextTraffic=10;
  if(courseID===CYBER_CITY)cityLanes.forEach((_,lane)=>addCityVehicle(lane,L*(.13+lane*.29)));
  const grid=mode==='knockout'?knockoutGrid:flexibleField()?fullGrid.filter(id=>id<roster.length):fullGrid;
  const startingOrder=multi()&&(grid.length===8||flexibleField())?[...grid.filter(id=>id>=names.length),...Array.from({length:names.length},(_,i)=>i)]:grid;
@@ -4347,11 +4347,13 @@ function scenery(){
    continue;
   }else if(at>L-75||at<45){
    if(idx%2===0)add(s,25,stand);
-   add(s,-18,(x,y,k)=>flag(x,y,k,mod(idx,8)));
+   if(courseID!==CYBER_CITY)add(s,-18,(x,y,k)=>flag(x,y,k,mod(idx,8)));
   }else{
-   if(idx%3===0)add(s,31,tree);
-   if(idx%4===0)add(s,-30,tree);
-   if(idx%5===0)add(s,19,(x,y,k)=>flag(x,y,k,mod(idx,8)));
+   if(courseID!==CYBER_CITY){
+    if(idx%3===0)add(s,31,tree);
+    if(idx%4===0)add(s,-30,tree);
+    if(idx%5===0)add(s,19,(x,y,k)=>flag(x,y,k,mod(idx,8)));
+   }
    if(Math.abs(curve)>.012&&idx%2===0)add(s,curve<0?17:-17,(x,y,k)=>sign(x,y,k,Math.sign(curve)));
   }
  }
