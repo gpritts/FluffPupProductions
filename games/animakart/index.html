@@ -230,7 +230,8 @@ const characters=[
 ];
 const BUTTERFLY=characters.length;
 const FOX=BUTTERFLY+1,FIRE_WHALE=FOX+1,CAPYBARA=FIRE_WHALE+1,ALBATROSS=CAPYBARA+1;
-const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect',[FIRE_WHALE]:'animakart.grape.perfect',[CAPYBARA]:'animakart.watermelon.perfect',[ALBATROSS]:'animakart.battle.perfect'};
+const NEON_CRICKET=ALBATROSS+1;
+const saveKeys={[BUTTERFLY]:'animakart.apple.perfect',[FOX]:'animakart.banana.perfect',[FIRE_WHALE]:'animakart.grape.perfect',[CAPYBARA]:'animakart.watermelon.perfect',[ALBATROSS]:'animakart.battle.perfect',[NEON_CRICKET]:'animakart.strawberry.perfect'};
 const unlocked=new Set();
 const progressKey='animakart.progress';
 function readProgress(){
@@ -281,6 +282,7 @@ characters.push({name:'Fox',color:'#f35b25',trim:'#952d20',light:'#fff0d2'});
 characters.push({name:'Fire Whale',color:'#ef3032',trim:'#a3152c',light:'#ffd8a7'});
 characters.push({name:'Capybara',color:'#c78a51',trim:'#75442f',light:'#edb776'});
 characters.push({name:'Albatross',color:'#eaf8ff',trim:'#263953',light:'#ffbf53'});
+characters.push({name:'Neon Cricket',color:'#b6fa4e',trim:'#233858',light:'#69ffe6'});
 function choices(){return characters.map((_,id)=>id).filter(id=>id<BUTTERFLY||unlocked.has(id))}
 function cupDriver(){return cup.driver}
 function drawCharacter(ctx,index,x,y,scale,front){
@@ -518,6 +520,37 @@ function drawCharacter(ctx,index,x,y,scale,front){
    shape([[-10,13],[0,18],[10,13],[0,23]],light);
   }
   break;
+ case NEON_CRICKET:{
+  for(const side of [-1,1]){
+   const x=n=>side*n;
+   stroke(x(16),-12,x(26),-27,trim,4);
+   stroke(x(26),-27,x(33),-34,trim,3);
+   stroke(x(16),-12,x(26),-27,light,1.5);
+   stroke(x(26),-27,x(33),-34,light,1.3);
+   oval(x(33),-34,2.2,2.2,'#ec83ff');
+   shape([[x(11),16],[x(26),8],[x(36),12],[x(30),27],[x(24),31],[x(9),26]],trim);
+   shape([[x(13),18],[x(26),11],[x(33),13],[x(28),24],[x(22),26],[x(13),23]],body);
+   stroke(x(27),25,x(36),28,trim,4);
+   stroke(x(27),25,x(36),28,light,1.45);
+  }
+  oval(0,13,18,21,trim);
+  oval(0,12,15,18,body);
+  for(const side of [-1,1]){
+   shape([[side*3,-2],[side*14,3],[side*15,13],[side*12,26],[side*3,30]],'#48ab65');
+   stroke(side*6,2,side*7,25,light,1.4);
+  }
+  oval(0,-6,21,19,trim);
+  oval(0,-7,18.8,16.8,body);
+  shape([[-9,-21],[0,-24],[9,-21],[0,-15]],light);
+  if(front){
+   oval(0,4,12,7,'#e8ffb0');
+   eyes(9,-7);smile(3);
+  }else{
+   oval(-5,-11,8,4,'#d9ff88');
+   shape([[-11,0],[0,5],[11,0],[0,9]],light);
+  }
+  break;
+ }
  case BUTTERFLY:
   for(const s of [-1,1]){
    ctx.save();ctx.scale(s*(front?1:.83+.17*Math.cos(clock*14)),1);
@@ -1086,7 +1119,7 @@ const appleCup={name:'APPLE',icon:'🍎',driver:BUTTERFLY,tracks:[0,1,2,3]};
 const bananaCup={name:'BANANA',icon:'🍌',driver:FOX,tracks:[CAVE,SNOW,COOKIE,DOGGO]};
 const grapeCup={name:'GRAPE',icon:'🍇',driver:FIRE_WHALE,tracks:[SKELETON,PARK,SHORE,LAKE]};
 const watermelonCup={name:'WATERMELON',icon:'🍉',driver:CAPYBARA,tracks:[JUNGLE,VOLCANIC,HOUSE,CLOUDWAY]};
-const strawberryCup={name:'STRAWBERRY',icon:'🍓',tracks:[GARDENS,FIRE_ISLAND,CYBER_CITY,SUNSET_SANDS]};
+const strawberryCup={name:'STRAWBERRY',icon:'🍓',driver:NEON_CRICKET,tracks:[GARDENS,FIRE_ISLAND,CYBER_CITY,SUNSET_SANDS]};
 const cups=[appleCup,bananaCup,grapeCup,watermelonCup,strawberryCup];
 let cup=appleCup;
 const fullGrid=[1,2,3,4,5,6,7,0];
@@ -1327,6 +1360,7 @@ function arenaBeat(song,t,beat,b,bar,root,n){
 function raceSong(){
  if(mode==='battle')return arenaSongs[playroom?5:dragonArena?4:skyrise?3:blizzard?2:cookieArena?1:0];
  if(courseID===CYBER_CITY)return arenaSongs[3];
+ if(courseID===SUNSET_SANDS)return player.s>=2*L?faultLine:songs[SKELETON];
  if(courseID===FIRE_ISLAND)return songs[LAKE];
  if(courseID===GARDENS)return songs[JUNGLE];
  if(courseID===CLOUDWAY&&skyStorm)return skybreaker;
@@ -1596,8 +1630,9 @@ function cupMenu(){
  grid.classList.add('cupGrid');
  for(const option of cups){
   const bonus=selectedCharacter===option.driver;
+  const reward=option===strawberryCup&&!unlocked.has(NEON_CRICKET)?'<small>Earn 60 points to unlock Neon Cricket.</small>':'';
   const card=button('<span class="symbol">'+option.icon+'</span><strong>'+option.name+' GRAND PRIX</strong><small>'+
-   option.tracks.map(id=>courses[id].name).join('<br>')+'</small>'+(bonus?'<small class="green">+10% SPEED</small>':''),
+   option.tracks.map(id=>courses[id].name).join('<br>')+'</small>'+reward+(bonus?'<small class="green">+10% SPEED</small>':''),
    ()=>{cup=option;raceSetup()},'modeCard');
   grid.appendChild(card);
  }
@@ -1695,7 +1730,7 @@ function trackTip(){
   '♫ Canopy Swing  •  Take the hedge openings for shortcuts. Follow the yellow pad into the garden cannon.',
   '♫ Molten Current  •  Stay on the wooden boardwalk between the boost pads. Watch for fire octopi.',
   '♫ Neon Overdrive  •  Dodge traffic, choose a branch and follow the left boost lane for the optional cannon.',
-  'Watch for sunset monsters among the pyramids. Each hit stuns your kart for one second.'
+  '♫ Rattling Dunes → Fault Line on lap 3  •  Sunset monsters stun your kart for one second.'
  ][courseID];
 }
 function startChampionship(){
@@ -1812,7 +1847,7 @@ function finishRace(snapshot){
   unlocked.add(prize);
   const saved=persistUnlocks();
   const unlock=document.createElement('div');unlock.className='subtitle green';
-  unlock.textContent=({[FOX]:'🦊',[BUTTERFLY]:'🦋',[FIRE_WHALE]:'🐋',[CAPYBARA]:'👑'}[prize]+' '+characters[prize].name.toUpperCase())+' UNLOCKED!  +10% SPEED IN '+cup.name+' GRAND PRIX'+(saved?'':' • USE SAVE UNLOCKS');
+  unlock.textContent=({[FOX]:'🦊',[BUTTERFLY]:'🦋',[FIRE_WHALE]:'🐋',[CAPYBARA]:'👑',[NEON_CRICKET]:'🦗'}[prize]+' '+characters[prize].name.toUpperCase())+' UNLOCKED!  +10% SPEED IN '+cup.name+' GRAND PRIX'+(saved?'':' • USE SAVE UNLOCKS');
   box.appendChild(unlock);
  }
  box.appendChild(championshipTable());
