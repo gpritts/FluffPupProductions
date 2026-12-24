@@ -1499,7 +1499,7 @@ function mainMenu(){
  const box=panel('ANIMA<em>KART</em>',hosting()?'CHOOSE A MODE • '+names.length+' DRIVERS':session==='duo'?'2 PLAYER • CHOOSE A MODE':'SINGLE PLAYER • CHOOSE A MODE');
  const grid=document.createElement('div');grid.className='modeGrid';
  grid.append(
-  button('<span class="symbol">🏁</span><strong>SINGLE RACE</strong><small>Choose any of the sixteen courses.</small>',()=>{
+  button('<span class="symbol">🏁</span><strong>SINGLE RACE</strong><small>Choose a course.</small>',()=>{
    mode='single';characterMenu();
   },'modeCard'),
   button('<span class="symbol">🏆</span><strong>GRAND PRIX</strong><small>Choose a cup and race for the championship.</small>',()=>{
@@ -5957,7 +5957,7 @@ function renderGame(){
 
     c.restore();
    }
-   const status=r.fall?'RECOVERING':r.stun?'STUNNED':r.melon?'INVINCIBLE':r.boost?'BOOST':mode==='battle'&&playroom?(claireHappy?'HAPPY':'ANGRY'):mode!=='battle'&&!r.shortcut&&Math.abs(r.x)>HALF?'OFF TRACK':'';
+   const status=r.fall?'RECOVERING':r.stun?'STUNNED':r.melon?'INVINCIBLE':r.boost?'BOOST':mode==='battle'&&playroom?(claireHappy?'HAPPY':'ANGRY'):mode!=='battle'&&!r.shortcut&&Math.abs(r.x)>roadHalfWidth()?'OFF TRACK':'';
    if(status)text(status,23,294,19,tint,'left',4);
   }
   const info=spectate?'SPECTATING':mode==='battle'?(r.lives?'♥ '.repeat(r.lives):'LIME CAR'):ordinal(rank(r))+'    LAP '+clamp(1+Math.floor(r.s/L),1,3)+' / 3';
